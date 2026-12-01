@@ -5,6 +5,8 @@
 - Settings: every switch and segmented control now has a name for VoiceOver.
 - Memory pressure and low battery (20% or less) now show a "!" in the menu bar and a text label on the tile ("Low" on Batteries), not only a color.
 - Tiles and rows that open a page now show hover and pressed feedback.
+- The Temperatures list now shows only temperature sensors. Fans (rpm), power (W), voltage (V) and current (A) readings moved to the Power page, under "Show all power readings", grouped by unit.
+- CPU, GPU, Temperatures and Power pages show their sensors right away. Before, the GPU sensors and the sensor lists waited a full second after opening, and the first open also scanned about 2000 SMC keys (about 110 ms). Sensor discovery now runs once in the background at launch.
 
 ## 2.0.0 (2026-11-15): new interface
 
