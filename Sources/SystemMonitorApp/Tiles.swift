@@ -32,7 +32,7 @@ struct Tile: View {
 
     var body: some View {
         if let action {
-            Button(action: action) { content }.buttonStyle(.plain)
+            Button(action: action) { content }.buttonStyle(CardButtonStyle(radius: 10))
         } else {
             content
         }
@@ -113,7 +113,7 @@ struct ListRow: View {
     var action: (() -> Void)?
 
     var body: some View {
-        if let action { Button(action: action) { content }.buttonStyle(.plain) } else { content }
+        if let action { Button(action: action) { content }.buttonStyle(CardButtonStyle(radius: 10)) } else { content }
     }
 
     private var content: some View {
@@ -165,5 +165,28 @@ struct MiniBox: View {
         }
         .padding(6)
         .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
+/// Hover, pressed and keyboard focus feedback for tiles and rows that open a page.
+struct CardButtonStyle: ButtonStyle {
+    let radius: CGFloat
+    @State private var hovering = false
+    @Environment(\.isFocused) private var focused
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .overlay {
+                RoundedRectangle(cornerRadius: radius)
+                    .fill(Color.primary.opacity(configuration.isPressed ? 0.10 : (hovering ? 0.06 : 0)))
+                    .allowsHitTesting(false)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: radius)
+                    .strokeBorder(Color.accentColor, lineWidth: 2)
+                    .opacity(focused ? 1 : 0)
+                    .allowsHitTesting(false)
+            }
+            .onHover { hovering = $0 }
     }
 }

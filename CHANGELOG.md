@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Settings: every switch and segmented control now has a name for VoiceOver.
+- Memory pressure and low battery (20% or less) now show a "!" in the menu bar and a text label on the tile ("Low" on Batteries), not only a color.
+- Tiles and rows that open a page now show hover and pressed feedback.
+
 ## 2.0.0 (2026-11-15): new interface
 
 Version 2.0 redesigns the panel and adds temperatures, per-core details and a simpler Settings screen.
