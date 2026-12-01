@@ -57,7 +57,7 @@ struct SettingsView: View {
                 SettingsGroup {
                     ForEach(monitor.connectedExternalLabels, id: \.self) { label in
                         SettingsRow(title: label) {
-                            Toggle("", isOn: settings.driveBinding(label)).toggleStyle(.checkbox).labelsHidden()
+                            Toggle("Include \(label)", isOn: settings.driveBinding(label)).toggleStyle(.checkbox).labelsHidden()
                         }
                     }
                 }
@@ -66,7 +66,7 @@ struct SettingsView: View {
             SectionHeader("Display")
             SettingsGroup {
                 SettingsRow(title: "Temperatures") {
-                    Picker("", selection: temperatureMode) {
+                    Picker("Temperatures", selection: temperatureMode) {
                         Text("Off").tag(0)
                         Text("°C").tag(1)
                         Text("°F").tag(2)
@@ -86,7 +86,7 @@ struct SettingsView: View {
                 }
                 Divider()
                 SettingsRow(title: "Panel") {
-                    Picker("", selection: $settings.panelList) {
+                    Picker("Panel", selection: $settings.panelList) {
                         Text("Grid").tag(false)
                         Text("Rows").tag(true)
                     }
@@ -94,7 +94,7 @@ struct SettingsView: View {
                 }
                 Divider()
                 SettingsRow(title: "Menu bar") {
-                    Picker("", selection: $settings.menuBarIcons) {
+                    Picker("Menu bar", selection: $settings.menuBarIcons) {
                         Text("Names").tag(false)
                         Text("Icons").tag(true)
                     }
@@ -105,14 +105,14 @@ struct SettingsView: View {
             SectionHeader("General")
             SettingsGroup {
                 SettingsRow(title: "Update every") {
-                    Picker("", selection: $settings.updateInterval) {
+                    Picker("Update every", selection: $settings.updateInterval) {
                         ForEach(Settings.intervals, id: \.self) { Text("\(Int($0)) s").tag($0) }
                     }
                     .pickerStyle(.segmented).labelsHidden().fixedSize()
                 }
                 Divider()
                 SettingsRow(title: "Start at login") {
-                    Toggle("", isOn: Binding(get: { loginItem.isOn }, set: { loginItem.set($0) }))
+                    Toggle("Start at login", isOn: Binding(get: { loginItem.isOn }, set: { loginItem.set($0) }))
                         .toggleStyle(.checkbox).labelsHidden()
                 }
                 if loginItem.needsApproval {
@@ -155,7 +155,7 @@ struct SettingsView: View {
             HStack {
                 Text("Chip")
                 Spacer()
-                Picker("", selection: $settings.chipOverride) {
+                Picker("Chip", selection: $settings.chipOverride) {
                     Text("Automatic (\(ChipFamily.detect().shortTitle))").tag(ChipFamily?.none)
                     ForEach(ChipFamily.allCases) { chip in Text(chip.shortTitle).tag(ChipFamily?.some(chip)) }
                 }
