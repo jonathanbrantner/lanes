@@ -33,6 +33,7 @@ struct PanelView: View {
     @StateObject private var loginItem = LoginItem()
     @State private var showSettings = false
     @State private var showAllSensors = false
+    @State private var showAllPowerReadings = false
     /// The item whose full page is open (opened by clicking its tile); nil = the tile overview.
     /// Kept in Settings so the sampler knows when a core view is on screen.
     private var detail: MonitorItem? {
@@ -344,7 +345,8 @@ struct PanelView: View {
 
     /// Every temperature, fan, power, voltage and current reading, grouped.
     private var sensorsSection: some View {
-        let readings = monitor.sensors
+        let allReadings = monitor.sensors
+        let readings = SensorsCollector.temperatureReadings(allReadings)   // fans, W, V and A are on the Power page
         let thermal = monitor.thermal
         // The few numbers that matter, then the long list only on request.
         var key: [(String, String, Color)] = []
@@ -353,10 +355,10 @@ struct PanelView: View {
         temp("GPU", thermal?.gpuC)
         temp("Memory", thermal?.ramC)
         temp("SSD", thermal?.ssdC)
-        if let dies = SensorsCollector.summary(readings, kind: .temperature, namePrefix: "die") {
+        if let dies = SensorsCollector.summary(allReadings, kind: .temperature, namePrefix: "die") {
             key.append(("Chip, \(dies.count) sensors", "avg \(settings.temperature(dies.average, symbol: false))  max \(settings.temperature(dies.maximum, symbol: false))", .red))
         }
-        for fan in readings.filter({ $0.kind == .fan && $0.name == "Fan speed" }) { key.append((fan.name, sensorText(fan), .primary)) }
+        for fan in allReadings.filter({ $0.kind == .fan && $0.name == "Fan speed" }) { key.append((fan.name, sensorText(fan), .primary)) }
         return VStack(alignment: .leading, spacing: 8) {
             header(.thermal)
             if readings.isEmpty { Text("Waiting for data").foregroundStyle(.secondary) }
@@ -395,6 +397,48 @@ struct PanelView: View {
                                     .foregroundStyle(readings[i].kind == .temperature ? Color.red : Color.primary)
                             }
                             .font(.caption)
+                        }
+                    }
+                    .padding(10)
+                }
+                .frame(maxHeight: 260)
+                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+    }
+
+    /// Every power, voltage, current and fan reading the SMC offers, grouped, on request.
+    @ViewBuilder
+    private var powerReadingsList: some View {
+        let groups = SensorsCollector.powerGroups(monitor.sensors)
+        if !groups.isEmpty {
+            let count = groups.reduce(0) { $0 + $1.readings.count }
+            Button { showAllPowerReadings.toggle() } label: {
+                HStack {
+                    Text(showAllPowerReadings ? "Hide all power readings" : "Show all \(count) power readings")
+                    Spacer()
+                    Image(systemName: showAllPowerReadings ? "chevron.up" : "chevron.down").font(.system(size: 8, weight: .bold))
+                }
+                .font(.caption).foregroundStyle(.secondary)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+            }
+            .buttonStyle(.plain)
+            if showAllPowerReadings {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(groups.indices, id: \.self) { g in
+                            Text(groups[g].title.uppercased())
+                                .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).tracking(0.5)
+                                .padding(.top, g == 0 ? 0 : 6)
+                            ForEach(groups[g].readings.indices, id: \.self) { i in
+                                HStack {
+                                    Text(groups[g].readings[i].name).lineLimit(1)
+                                    Spacer(minLength: 6)
+                                    Text(sensorText(groups[g].readings[i])).monospacedDigit()
+                                }
+                                .font(.caption)
+                            }
                         }
                     }
                     .padding(10)
@@ -506,6 +550,7 @@ struct PanelView: View {
             .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
             Text("macOS does not report what a device on a port draws, so that sits in the last row.")
                 .font(.caption2).foregroundStyle(.secondary)
+            powerReadingsList
         }
     }
 
