@@ -48,9 +48,11 @@ extension Monitor {
             case .critical: .systemRed
             }
             let gb = Double(ram.usedBytes) / 1_073_741_824
-            put(.memory, cell(.memory, label: "MEM", value: String(format: "%.1f GB", gb),
-                              short: String(format: "%.1f", gb), color: color,
-                              samples: ["MEM", "88.8 GB"], shortSamples: ["88.8"], fraction: ram.usedFraction))
+            // Pressure also adds a "!" so the warning does not rely on color alone.
+            let flag = ram.pressure == .normal ? "" : "!"
+            put(.memory, cell(.memory, label: "MEM" + flag, value: String(format: "%.1f GB", gb),
+                              short: String(format: "%.1f", gb) + flag, color: color,
+                              samples: ["MEM", "88.8 GB"], shortSamples: ["88.8" + flag], fraction: ram.usedFraction))
         }
         /// A drive: read on the first row, write on the second, in blue and orange. Same layout for the
         /// external drive and the internal disk; only the symbol (Icons) or name (Names) differs.
@@ -89,7 +91,7 @@ extension Monitor {
         if on.contains(.devices), let lowest = lowestBattery {
             // The symbol follows the level and is green, or red at 20% and below, so a full battery never looks empty.
             let level = lowest >= 88 ? "100" : (lowest >= 63 ? "75" : (lowest >= 38 ? "50" : (lowest >= 13 ? "25" : "0")))
-            var built = cell(.devices, label: "BAT", value: "\(lowest)%", color: lowest <= 20 ? .systemRed : .labelColor,
+            var built = cell(.devices, label: lowest <= 20 ? "BAT!" : "BAT", value: "\(lowest)%", color: lowest <= 20 ? .systemRed : .labelColor,
                              samples: ["BAT", "100%"], shortSamples: ["100%"], fraction: Double(lowest) / 100)
             if case .icon(_, _, let value) = built.layout {
                 built = IconCell(layout: .icon(symbol: "battery.\(level)percent",

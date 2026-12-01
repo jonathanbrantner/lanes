@@ -178,8 +178,8 @@ struct PanelView: View {
             return TileData(id: item, symbol: item.symbol, name: item.title, color: pressureColor(ram.pressure),
                             big: percent(ram.usedFraction),
                             small: "\(bytes(ram.usedBytes)) of \(bytes(ram.totalBytes))",
-                            corner: shownTemp(monitor.thermal?.ramC) ?? warning,
-                            cornerColor: shownTemp(monitor.thermal?.ramC) == nil ? pressureColor(ram.pressure) : .red,
+                            corner: warning ?? shownTemp(monitor.thermal?.ramC),
+                            cornerColor: warning != nil ? pressureColor(ram.pressure) : .red,
                             history: zoomed(monitor.ramHistory, minSpan: 0.03, floor: 0, padding: 0.01))
         case .power:
             return TileData(id: item, symbol: item.symbol, name: item.title, color: item.color,
@@ -232,7 +232,7 @@ struct PanelView: View {
             let names = (monitor.laptopBattery == nil ? [] : ["This Mac"]) + monitor.deviceBatteries.map(\.name)
             var data = TileData(id: item, symbol: item.symbol, name: "Batteries", color: item.color,
                                 big: "\(lowest)%", small: "\(names.count) device\(names.count == 1 ? "" : "s")",
-                                corner: nil, history: [])
+                                corner: lowest <= 20 ? "Low" : nil, history: [])
             // Every device on its own line (the lowest level is the big number).
             data.lines = (monitor.laptopBattery.map { [("This Mac", "\($0.percent)%")] } ?? [])
                 + monitor.deviceBatteries.map { (shortDeviceName($0.name), "\($0.lowestPercent)%") }
