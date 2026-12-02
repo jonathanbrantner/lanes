@@ -322,16 +322,16 @@ private struct IconToggle: View {
 
     var body: some View {
         Button { isOn.toggle() } label: {
-            // On is a filled box with a solid accent edge, off is a plain box with a faint edge, so
-            // the state does not depend on the tint alone.
+            // On is a light accent fill with a thin accent edge, off is a plain box with a faint hairline,
+            // so the state does not depend on the tint alone.
             Image(systemName: symbol).font(.system(size: 12))
                 .foregroundStyle(isOn ? Color.accentColor : Color.primary.opacity(0.6))
                 .frame(width: 28, height: 24)
-                .background(isOn ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.05),
+                .background(isOn ? Color.accentColor.opacity(0.18) : Color.clear,
                             in: RoundedRectangle(cornerRadius: Theme.boxRadius))
                 .overlay {
                     RoundedRectangle(cornerRadius: Theme.boxRadius)
-                        .strokeBorder(isOn ? Color.accentColor : Color.primary.opacity(0.3), lineWidth: isOn ? 1.5 : 1)
+                        .strokeBorder(isOn ? Color.accentColor.opacity(0.5) : Color.primary.opacity(0.15), lineWidth: 1)
                 }
                 .contentShape(RoundedRectangle(cornerRadius: Theme.boxRadius))
         }
