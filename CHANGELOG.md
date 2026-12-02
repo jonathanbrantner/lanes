@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 2.1.1 (2026-12-01): update checks are off until you turn them on
+
+- A new install makes no outside connection at all. Turn on "Check for updates automatically" in Settings, General, if you want Lanes to look for new versions. Anyone who already chose a setting keeps it.
+
 ## 2.1.0 (2026-12-01): simpler settings, updater, accessibility
 
 - Settings: all settings live in one Settings page with three short tabs: Items (what to show, plus Temperatures, Panel and Menu bar), General (Update every, Start at login and the Updates block) and Help. Every setting is still there. The old "Chip and definitions" page is the Help tab.

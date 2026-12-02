@@ -73,7 +73,7 @@ your Mac and copies it to `/Applications`. Then open Lanes like any other app.
 
 ## Updates
 
-Lanes looks for a newer release on GitHub shortly after launch and then about once a day, only
+Update checks are off until you turn them on (Settings, General, "Check for updates automatically"). Once on, Lanes looks for a newer release on GitHub shortly after launch and then about once a day, only
 while its panel is closed. If there is one, the panel shows "Update available" with **Install**
 and **Release notes**.
 
@@ -89,7 +89,7 @@ What you should know about that check:
   no identifiers, no usage data, nothing about you or your Mac. GitHub sees the normal network
   address any website sees. Lanes sends no information to any other server or anywhere else.
 - Nothing is installed until you press **Install**.
-- Turn it off in Settings, on the Updates tab (the switch in its header) and Lanes makes no outside
+- It is off by default. Turn it on or off in Settings, General (the switch in its header). When it is off, Lanes makes no outside
   connection at all: no timer, no check at launch, and a check or download that is running is
   cancelled.
 
