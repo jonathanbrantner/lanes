@@ -1,10 +1,8 @@
 import SwiftUI
 import SystemMonitorCore
 
-/// Settings: one compact table (Menu bar and Panel checkboxes per item), a few switches, and a
-/// "More" page for the chip choice and the definitions. The panel is an NSPopover that resizes to
-/// its content, so rarely used material lives on its own page instead of an animated disclosure,
-/// which made the popover jump on every frame.
+/// Settings: one page with short sub tabs (Items, Display, General, Updates, Help). The panel is an
+/// NSPopover that resizes to its content, so each tab stays short and long material is folded.
 struct SettingsView: View {
     @ObservedObject var monitor: Monitor
     @ObservedObject var settings: Settings
@@ -14,6 +12,10 @@ struct SettingsView: View {
 
     @State private var tab: Tab = .items
     @State private var showUpdateDetails = false
+    @State private var updatesOpen = false
+    @State private var showCalibrate = false
+    @State private var openSections: Set<String> = []
+    @State private var openTerms: Set<String> = []
     @State private var accuracy: [AccuracyLine]?
     @State private var accuracyFailed = false
     @State private var calibrationText = ""
@@ -21,7 +23,7 @@ struct SettingsView: View {
 
     /// Settings sub tabs, each short. The most used one comes first.
     private enum Tab: String, CaseIterable, Identifiable {
-        case items = "Items", display = "Display", general = "General", updates = "Updates", more = "More"
+        case items = "Items", display = "Display", general = "General", updates = "Updates", more = "Help"
         var id: String { rawValue }
     }
 
@@ -181,31 +183,54 @@ struct SettingsView: View {
     @ViewBuilder private var updatesTab: some View {
         VStack(alignment: .leading, spacing: 10) {
             SettingsGroup {
-                SettingsRow(title: "Check for updates automatically") {
+                // The whole block folds into this one row: name, state, and the switch.
+                HStack(spacing: 8) {
+                    Button { updatesOpen.toggle() } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "chevron.right").font(Theme.captionBold).foregroundStyle(.secondary)
+                                .rotationEffect(.degrees(updatesOpen ? 90 : 0)).frame(width: 12).accessibilityHidden(true)
+                            Text("Updates")
+                            Text(updateHeaderStatus).font(Theme.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(minHeight: 30).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Updates, \(updateHeaderStatus)")
+                    .accessibilityValue(updatesOpen ? "Expanded" : "Collapsed")
                     Toggle("Check for updates automatically", isOn: $settings.checkForUpdates)
                         .toggleStyle(.checkbox).labelsHidden()
                         .disabled(updater.hardDisabled)
+                        .help("Check for updates automatically")
                 }
-                Text(updateSummary).font(Theme.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !updater.hardDisabled {
-                    updateDetailsToggle
-                    if showUpdateDetails {
-                        Text(updateDisclaimer).font(Theme.caption).foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
+                if updatesOpen {
+                    Text(updateSummary).font(Theme.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !updater.hardDisabled {
+                        updateDetailsToggle
+                        if showUpdateDetails {
+                            Text(updateDisclaimer).font(Theme.caption).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
+                        }
+                    } else {
+                        Spacer().frame(height: 8)
                     }
-                } else {
-                    Spacer().frame(height: 8)
-                }
-                Divider()
-                SettingsRow(title: "Version \(updater.currentVersionText)") {
-                    updateStatus
-                }
-                if let result = updateResult {
-                    Text(result).font(Theme.caption).foregroundStyle(.secondary).padding(.bottom, 8)
+                    Divider()
+                    SettingsRow(title: "Version \(updater.currentVersionText)") {
+                        updateStatus
+                    }
+                    if let result = updateResult {
+                        Text(result).font(Theme.caption).foregroundStyle(.secondary).padding(.bottom, 8)
+                    }
                 }
             }
         }
+    }
+
+    /// What the folded row says: on or off, and the version.
+    private var updateHeaderStatus: String {
+        if updater.hardDisabled { return "off in this copy" }
+        return "\(settings.checkForUpdates ? "on" : "off"), v\(updater.currentVersionText)"
     }
 
     /// "Check now" at the right of the version row, with the result in words under it.
@@ -275,73 +300,127 @@ struct SettingsView: View {
     // MARK: More (chip, accuracy, definitions)
 
     private var moreTab: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Chip")
-                Spacer()
-                Picker("Chip", selection: $settings.chipOverride) {
-                    Text("Automatic (\(ChipFamily.detect().shortTitle))").tag(ChipFamily?.none)
-                    ForEach(ChipFamily.allCases) { chip in Text(chip.shortTitle).tag(ChipFamily?.some(chip)) }
+        VStack(alignment: .leading, spacing: 10) {
+            SettingsGroup {
+                SettingsRow(title: "Chip") {
+                    Picker("Chip", selection: $settings.chipOverride) {
+                        Text("Automatic (\(ChipFamily.detect().shortTitle))").tag(ChipFamily?.none)
+                        ForEach(ChipFamily.allCases) { chip in Text(chip.shortTitle).tag(ChipFamily?.some(chip)) }
+                    }
+                    .pickerStyle(.menu).labelsHidden().fixedSize()
                 }
-                .pickerStyle(.menu).labelsHidden().fixedSize()
+                Text("Sensors differ per chip. Change it only if temperatures are missing.")
+                    .font(Theme.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
+                Divider()
+                accuracySection
             }
-            Text("Temperature sensors differ per chip. Lanes picks yours; change it only if temperatures are missing.")
-                .font(Theme.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-
-            Divider()
-            accuracySection
-            Divider()
-            VStack(alignment: .leading, spacing: 8) {
-                definition("App Memory", "Memory used by the apps you run and their helper processes.", .blue)
-                definition("Wired", "Memory the system must keep in RAM (kernel, drivers). It can't be compressed or swapped out.", .orange)
-                definition("Compressed", "Memory macOS squeezed to make room. It is unpacked when needed: slower than normal memory, faster than swap.", .purple)
-                definition("Other", "Counted as used but not in the three above: purgeable, pre-loaded and kernel-reserved pages.", .gray)
-                definition("Cached files", "File data kept in RAM for speed. Not counted as used; macOS frees it when apps need space.", nil)
-                definition("Swap used", "Memory moved to the SSD because RAM is full. A lot of swap makes the Mac slower.", nil)
-                definition("Pressure", "How hard macOS works to find free memory. \"Under pressure\" means heavy compressing or swapping.", nil)
-                definition("CPU / GPU temp", "Average of that chip's sensors. Memory temperature only appears on chips that have a memory sensor.", .red)
-                definition("Cores", "A core is one of your processor's workers. The CPU page shows how busy each one is, grouped as Efficiency cores (light tasks), Performance and Super cores (heavy tasks), with one temperature per group.", .indigo)
-                definition("GPU sensors", "macOS gives no per-GPU-core numbers, so Renderer and Tiler load are shown, plus the GPU's separate temperature sensors (S1, S2 ...). Sensors are not cores.", .purple)
-                definition("Avg temp", "Average of the CPU, GPU, memory (if available) and SSD temperatures.", .red)
-                definition("Fan", "Current fan speed in revolutions per minute.", nil)
-                definition("Network", "Download (blue) and upload (orange) per connection. Wi-Fi and Ethernet only; VPN and internal links are not counted twice.", .cyan)
-                definition("Drive corner", "Free space on the drive. It turns into a red SMART warning if macOS reports the drive as failing.", nil)
-                definition("Batteries", "Your Mac's battery (laptops) and connected Bluetooth devices that report one. The menu bar shows the lowest level.", .pink)
-                definition("Warm / Throttling", "macOS's own heat level. Throttling means it is slowing the Mac down to cool off.", .orange)
+            SectionHeader("What the words mean")
+            ForEach(Self.glossary, id: \.title) { section in
+                SettingsGroup {
+                    foldRow(section.title, count: section.terms.count, isOpen: openSections.contains(section.title)) {
+                        toggle(&openSections, section.title)
+                    }
+                    if openSections.contains(section.title) {
+                        ForEach(section.terms, id: \.term) { t in
+                            Divider()
+                            termRow(t)
+                        }
+                    }
+                }
             }
         }
     }
+
+    private func toggle(_ set: inout Set<String>, _ key: String) {
+        if set.contains(key) { set.remove(key) } else { set.insert(key) }
+    }
+
+    private func foldRow(_ title: String, count: Int, isOpen: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.right").font(Theme.captionBold).foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isOpen ? 90 : 0)).frame(width: 12).accessibilityHidden(true)
+                Text(title)
+                Spacer(minLength: 8)
+                Text("\(count)").font(Theme.caption).foregroundStyle(.secondary)
+            }
+            .frame(minHeight: 30).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
+    }
+
+    /// One term on one line. Its sentence shows when tapped (or read aloud by VoiceOver as the value).
+    private func termRow(_ t: GlossaryTerm) -> some View {
+        let open = openTerms.contains(t.term)
+        return VStack(alignment: .leading, spacing: 2) {
+            Button { toggle(&openTerms, t.term) } label: {
+                HStack(spacing: 6) {
+                    Circle().fill(t.color ?? .clear).frame(width: 7, height: 7).accessibilityHidden(true)
+                    Text(t.term)
+                    Spacer(minLength: 8)
+                    Image(systemName: open ? "chevron.up" : "chevron.down").font(Theme.captionBold)
+                        .foregroundStyle(.secondary).accessibilityHidden(true)
+                }
+                .frame(minHeight: 26).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(t.term)
+            .accessibilityValue(t.text)
+            if open {
+                Text(t.text).font(Theme.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.leading, 13).padding(.bottom, 8)
+            }
+        }
+    }
+
+    struct GlossaryTerm { let term: String; let text: String; let color: Color? }
+    struct GlossarySection { let title: String; let terms: [GlossaryTerm] }
+
+    /// The same definitions as before, one sentence each, in three groups.
+    static let glossary: [GlossarySection] = [
+        GlossarySection(title: "Memory", terms: [
+            GlossaryTerm(term: "App Memory", text: "Memory used by the apps you run and their helpers.", color: .blue),
+            GlossaryTerm(term: "Wired", text: "Memory the system must keep in RAM. It cannot be compressed or swapped out.", color: .orange),
+            GlossaryTerm(term: "Compressed", text: "Memory macOS squeezed to make room: slower than normal memory, faster than swap.", color: .purple),
+            GlossaryTerm(term: "Other", text: "Counted as used but not in the three above, such as purgeable and kernel-reserved pages.", color: .gray),
+            GlossaryTerm(term: "Cached files", text: "File data kept in RAM for speed. Not counted as used; macOS frees it when apps need space.", color: nil),
+            GlossaryTerm(term: "Swap used", text: "Memory moved to the SSD because RAM is full. A lot of swap makes the Mac slower.", color: nil),
+            GlossaryTerm(term: "Pressure", text: "How hard macOS works to find free memory. \"Under pressure\" means heavy compressing or swapping.", color: nil),
+        ]),
+        GlossarySection(title: "Temperatures", terms: [
+            GlossaryTerm(term: "CPU / GPU temp", text: "Average of that chip's sensors. Memory temperature only shows on chips that have a memory sensor.", color: .red),
+            GlossaryTerm(term: "Avg temp", text: "Average of the CPU, GPU, memory (if available) and SSD temperatures.", color: .red),
+            GlossaryTerm(term: "Fan", text: "Current fan speed in revolutions per minute.", color: nil),
+            GlossaryTerm(term: "Warm / Throttling", text: "macOS's own heat level. Throttling means it is slowing the Mac down to cool off.", color: .orange),
+        ]),
+        GlossarySection(title: "Other", terms: [
+            GlossaryTerm(term: "Cores", text: "One of your processor's workers. The CPU page groups them as Efficiency (light tasks) and Performance or Super (heavy tasks), with one temperature per group.", color: .indigo),
+            GlossaryTerm(term: "GPU sensors", text: "macOS gives no per-GPU-core numbers, so Lanes shows Renderer and Tiler load and the GPU's temperature sensors (S1, S2 ...). Sensors are not cores.", color: .purple),
+            GlossaryTerm(term: "Network", text: "Download (blue) and upload (orange) per connection. Wi-Fi and Ethernet only; VPN and internal links are not counted twice.", color: .cyan),
+            GlossaryTerm(term: "Drive corner", text: "Free space on the drive. It turns into a red SMART warning if macOS reports the drive as failing.", color: nil),
+            GlossaryTerm(term: "Batteries", text: "Your Mac's battery and connected Bluetooth devices that report one. The menu bar shows the lowest level.", color: .pink),
+        ]),
+    ]
 
     // MARK: Check accuracy
 
     /// Compares Lanes' memory numbers with `vm_stat` on this Mac, so a Mac that looks off can be checked.
     private var accuracySection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("Accuracy").fontWeight(.semibold)
-                Spacer()
+        let calibrateOpen = showCalibrate || settings.memoryCalibration != 0 || calibrationRefused
+        return VStack(alignment: .leading, spacing: 4) {
+            SettingsRow(title: "Memory accuracy") {
                 Button("Check now") { runAccuracyCheck() }
             }
             Text("Compares the memory numbers with macOS's own vm_stat. Activity Monitor uses the same counters.")
                 .font(Theme.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 6) {
-                Text("Activity Monitor says").font(Theme.caption)
-                TextField("GB", text: $calibrationText).frame(width: 56).textFieldStyle(.roundedBorder)
-                Button("Calibrate") { calibrate() }.disabled(Double(calibrationText.replacingOccurrences(of: ",", with: ".")) == nil)
-                if settings.memoryCalibration != 0 { Button("Reset") { settings.memoryCalibration = 0 } }
-            }
-            if settings.memoryCalibration != 0 {
-                Text(String(format: "Memory used is adjusted by %+.2f GB for this Mac.", Double(settings.memoryCalibration) / 1_073_741_824))
-                    .font(Theme.caption).foregroundStyle(.secondary)
-            }
-            if calibrationRefused {
-                WarningText("That is too far from Lanes' number to be a calibration.")
-            }
             if let lines = accuracy {
                 ForEach(lines, id: \.name) { line in
                     HStack {
                         Image(systemName: line.isOK ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                            .foregroundStyle(line.isOK ? .green : .orange)
+                            .foregroundStyle(line.isOK ? .green : .orange).accessibilityHidden(true)
                         Text(line.name)
                         Spacer()
                         Text(String(format: "%.2f vs %.2f GB  (%.2f%%)", line.lanesGB, line.referenceGB, line.differencePercent))
@@ -351,7 +430,34 @@ struct SettingsView: View {
             } else if accuracyFailed {
                 Text("Could not run the check.").font(Theme.caption).foregroundStyle(.secondary)
             }
+            Button { showCalibrate.toggle() } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.right").font(Theme.captionBold)
+                        .rotationEffect(.degrees(calibrateOpen ? 90 : 0)).accessibilityHidden(true)
+                    Text("Calibrate to Activity Monitor")
+                    Spacer(minLength: 0)
+                }
+                .font(Theme.caption).foregroundStyle(.secondary).frame(minHeight: 24).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(calibrateOpen ? "Expanded" : "Collapsed")
+            if calibrateOpen {
+                HStack(spacing: 6) {
+                    Text("Activity Monitor says").font(Theme.caption)
+                    TextField("GB", text: $calibrationText).frame(width: 56).textFieldStyle(.roundedBorder)
+                    Button("Calibrate") { calibrate() }.disabled(Double(calibrationText.replacingOccurrences(of: ",", with: ".")) == nil)
+                    if settings.memoryCalibration != 0 { Button("Reset") { settings.memoryCalibration = 0 } }
+                }
+                if settings.memoryCalibration != 0 {
+                    Text(String(format: "Memory used is adjusted by %+.2f GB for this Mac.", Double(settings.memoryCalibration) / 1_073_741_824))
+                        .font(Theme.caption).foregroundStyle(.secondary)
+                }
+                if calibrationRefused {
+                    WarningText("That is too far from Lanes' number to be a calibration.")
+                }
+            }
         }
+        .padding(.bottom, 8)
     }
 
     /// Makes Lanes' Memory used equal the number typed from Activity Monitor, for this Mac.
@@ -385,16 +491,6 @@ struct SettingsView: View {
             Text(title).font(.headline)
             Spacer()
             Color.clear.frame(width: 50, height: 1)
-        }
-    }
-
-    private func definition(_ title: String, _ text: String, _ color: Color?) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 5) {
-                Circle().fill(color ?? .clear).frame(width: 7, height: 7)
-                Text(title).fontWeight(.semibold)
-            }
-            Text(text).font(Theme.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

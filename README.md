@@ -89,7 +89,7 @@ What you should know about that check:
   no identifiers, no usage data, nothing about you or your Mac. GitHub sees the normal network
   address any website sees. Lanes sends no information to any other server or anywhere else.
 - Nothing is installed until you press **Install**.
-- Turn it off in Settings under "Check for updates automatically" and Lanes makes no outside
+- Turn it off in Settings, on the Updates tab (the switch in its header) and Lanes makes no outside
   connection at all: no timer, no check at launch, and a check or download that is running is
   cancelled.
 

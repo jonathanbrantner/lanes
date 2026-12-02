@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Settings: all settings now live in one Settings page with five short tabs: Items, Display, General, Updates and Help. Every setting is still there. The old "Chip and definitions" page is the Help tab.
+- Settings: the updates block folds into one row ("Updates, on, v2.0.0" with its switch) and opens to the short note, "What does this send?" and Version with Check now.
+- Settings: Help is much shorter. Chip is one row, Accuracy is one row with Check now (the Activity Monitor field opens from "Calibrate to Activity Monitor"), and the definitions are grouped into Memory, Temperatures and Other, one line per term with a one sentence explanation on tap.
+- Panel: the width follows the screen (300 to 380 pt) and the height is limited to the visible screen, scrolling when the content is taller.
 - Settings: the updates block is lighter. One short line says Lanes only contacts GitHub to look for new versions, and "What does this send?" opens the full privacy text on demand. The switch and the version with Check now sit closer together, and the extra "checks are off" line is gone because the short line and "Off" already say it.
 - Updates: turning off "Check for updates automatically" now means no outside connection at all. The timers are removed, there is no check at launch, a check or download in progress is cancelled, and Check now and Install are unavailable. Settings shows a short plain note about what the check contacts and sends. The request also sends a fixed language header so the Mac's language list is not sent.
 - Updates: a copy built with `LANES_NO_UPDATES=1 scripts/make-app.sh`, or started with `LANES_DISABLE_UPDATES=1`, can never go online. Documented in the README.
