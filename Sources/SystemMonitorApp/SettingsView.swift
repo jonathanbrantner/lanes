@@ -12,18 +12,39 @@ struct SettingsView: View {
     @ObservedObject private var updater = Updater.shared
     let back: () -> Void
 
-    @State private var showMore = false
+    @State private var tab: Tab = .items
     @State private var showUpdateDetails = false
     @State private var accuracy: [AccuracyLine]?
     @State private var accuracyFailed = false
     @State private var calibrationText = ""
     @State private var calibrationRefused = false
 
+    /// Settings sub tabs, each short. The most used one comes first.
+    private enum Tab: String, CaseIterable, Identifiable {
+        case items = "Items", display = "Display", general = "General", updates = "Updates", more = "More"
+        var id: String { rawValue }
+    }
+
     var body: some View {
-        Group {
-            if showMore { morePage } else { mainPage }
+        mainPage.controlSize(.small)
+    }
+
+    /// Five short names in a segmented control; if they do not fit (a narrow panel or larger text), a menu instead.
+    private var tabPicker: some View {
+        ViewThatFits(in: .horizontal) {
+            Picker("Settings section", selection: $tab) {
+                ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            HStack {
+                Picker("Settings section", selection: $tab) {
+                    ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.menu).labelsHidden().fixedSize()
+                Spacer(minLength: 0)
+            }
         }
-        .controlSize(.small)
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: Main page
@@ -31,7 +52,21 @@ struct SettingsView: View {
     private var mainPage: some View {
         VStack(alignment: .leading, spacing: 10) {
             header("Settings", action: back)
+            tabPicker
+            switch tab {
+            case .items: itemsTab
+            case .display: displayTab
+            case .general: generalTab
+            case .updates: updatesTab
+            case .more: moreTab
+            }
+        }
+    }
 
+    // MARK: Items
+
+    @ViewBuilder private var itemsTab: some View {
+        VStack(alignment: .leading, spacing: 10) {
             // What to show: one row per item, two icon buttons (menu bar, panel).
             HStack(spacing: 4) {
                 Spacer()
@@ -65,7 +100,13 @@ struct SettingsView: View {
                 }
             }
 
-            SectionHeader("Display")
+        }
+    }
+
+    // MARK: Display
+
+    @ViewBuilder private var displayTab: some View {
+        VStack(alignment: .leading, spacing: 10) {
             SettingsGroup {
                 SettingsRow(title: "Temperatures") {
                     Picker("Temperatures", selection: temperatureMode) {
@@ -103,7 +144,13 @@ struct SettingsView: View {
                 }
             }
 
-            SectionHeader("General")
+        }
+    }
+
+    // MARK: General
+
+    @ViewBuilder private var generalTab: some View {
+        VStack(alignment: .leading, spacing: 10) {
             SettingsGroup {
                 SettingsRow(title: "Update every") {
                     Picker("Update every", selection: $settings.updateInterval) {
@@ -126,6 +173,13 @@ struct SettingsView: View {
                 }
             }
 
+        }
+    }
+
+    // MARK: Updates
+
+    @ViewBuilder private var updatesTab: some View {
+        VStack(alignment: .leading, spacing: 10) {
             SettingsGroup {
                 SettingsRow(title: "Check for updates automatically") {
                     Toggle("Check for updates automatically", isOn: $settings.checkForUpdates)
@@ -151,16 +205,6 @@ struct SettingsView: View {
                     Text(result).font(Theme.caption).foregroundStyle(.secondary).padding(.bottom, 8)
                 }
             }
-
-            Button { showMore = true } label: {
-                SettingsGroup {
-                    SettingsRow(title: "Chip and definitions") {
-                        Image(systemName: "chevron.right").font(Theme.captionBold).foregroundStyle(.secondary)
-                    }
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
         }
     }
 
@@ -228,12 +272,10 @@ struct SettingsView: View {
             })
     }
 
-    // MARK: More page
+    // MARK: More (chip, accuracy, definitions)
 
-    private var morePage: some View {
+    private var moreTab: some View {
         VStack(alignment: .leading, spacing: 12) {
-            header("Chip and definitions") { showMore = false }
-
             HStack {
                 Text("Chip")
                 Spacer()
@@ -369,7 +411,7 @@ private struct SettingsGroup<Content: View>: View {
     }
 }
 
-/// One 30 pt row: optional icon, title, then the control at the right.
+/// One row, at least 30 pt tall (grows if the text wraps): optional icon, title, then the control at the right.
 private struct SettingsRow<Control: View>: View {
     let title: String
     var symbol: String?
@@ -383,7 +425,7 @@ private struct SettingsRow<Control: View>: View {
             Spacer(minLength: 8)
             control
         }
-        .frame(height: 30)
+        .frame(minHeight: 30)
     }
 }
 
