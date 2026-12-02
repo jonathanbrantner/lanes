@@ -6,7 +6,7 @@
 - Spacing and corners: one padding (10) and one card corner radius (10) everywhere, with 6 for boxes and 4 for charts, kept in a new Theme.swift.
 - Text: group titles (Display, General, Busiest apps, Most memory, power groups) are sentence case instead of all caps. The smallest text is now 11 pt (was 9 to 10 pt), and faint tertiary text is secondary.
 - Settings: warnings use normal text with a colored icon instead of orange text. The "Open" button says "Open Input Monitoring settings". A Start at login failure shows a plain sentence with a next step.
-- Settings: the icon on/off buttons are 28 by 24 pt, with a solid edge when on, so state is not color only.
+- Settings: the icon on/off buttons are 28 by 24 pt, with a light accent fill and a thin edge when on and a faint hairline when off, so state is not color only.
 - Settings: every switch and segmented control now has a name for VoiceOver.
 - Memory pressure and low battery (20% or less) now show a "!" in the menu bar and a text label on the tile ("Low" on Batteries), not only a color.
 - Tiles and rows that open a page now show hover and pressed feedback.
