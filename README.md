@@ -77,6 +77,10 @@ Lanes looks for a newer release on GitHub shortly after launch and then about on
 while its panel is closed. If there is one, the panel shows "Update available" with **Install**
 and **Release notes**.
 
+In Settings the short version is "Lanes only contacts GitHub to look for new versions. Turn this off
+for no connection at all." Press "What does this send?" there for the full text, which says the same
+as the list below.
+
 What you should know about that check:
 
 - Lanes goes online only to ask GitHub if a newer version exists. It contacts GitHub's release

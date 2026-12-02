@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Settings: the updates block is lighter. One short line says Lanes only contacts GitHub to look for new versions, and "What does this send?" opens the full privacy text on demand. The switch and the version with Check now sit closer together, and the extra "checks are off" line is gone because the short line and "Off" already say it.
 - Updates: turning off "Check for updates automatically" now means no outside connection at all. The timers are removed, there is no check at launch, a check or download in progress is cancelled, and Check now and Install are unavailable. Settings shows a short plain note about what the check contacts and sends. The request also sends a fixed language header so the Mac's language list is not sent.
 - Updates: a copy built with `LANES_NO_UPDATES=1 scripts/make-app.sh`, or started with `LANES_DISABLE_UPDATES=1`, can never go online. Documented in the README.
 - Updates: Lanes checks GitHub Releases once a day (and shortly after launch) for a newer version, only when the panel is closed. When there is one, the panel shows "Update available: vX.Y.Z" with Install and Release notes. Install downloads the release zip, checks its SHA-256 and code signature, replaces Lanes.app and reopens it. Turn the check off in Settings under "Check for updates automatically". The only request is to the public GitHub API with the User-Agent "Lanes-updater": no account, token or identifying data.
