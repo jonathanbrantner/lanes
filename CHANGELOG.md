@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-- Settings: all settings now live in one Settings page with five short tabs: Items, Display, General, Updates and Help. Every setting is still there. The old "Chip and definitions" page is the Help tab.
-- Settings: the updates block folds into one row ("Updates, on, v2.0.0" with its switch) and opens to the short note, "What does this send?" and Version with Check now.
-- Settings: Help is much shorter. Chip is one row, Accuracy is one row with Check now (the Activity Monitor field opens from "Calibrate to Activity Monitor"), and the definitions are grouped into Memory, Temperatures and Other, one line per term with a one sentence explanation on tap.
+- Settings: all settings live in one Settings page with three short tabs: Items (what to show, plus Temperatures, Panel and Menu bar), General (Update every, Start at login and the Updates block) and Help. Every setting is still there. The old "Chip and definitions" page is the Help tab.
+- Settings: the updates block folds into one row ("Updates, on, v2.0.0" with its switch) inside General and opens to the short note, "What does this send?" and Version with Check now.
+- Settings: Help is short. Chip is one row, Memory accuracy is one row with Check now (the Activity Monitor field opens from "Calibrate to Activity Monitor"), and the definitions are one flat list in Memory, Temperatures and Other, each with a short line and the longer text as a hover tooltip.
+- Settings: Help ends with the version, the license, "Lanes on GitHub" and "Report a problem". A link only opens when you click it, and it opens your browser; Lanes itself makes no request, so turning updates off still means no outside connection.
 - Panel: the width follows the screen (300 to 380 pt) and the height is limited to the visible screen, scrolling when the content is taller.
 - Settings: the updates block is lighter. One short line says Lanes only contacts GitHub to look for new versions, and "What does this send?" opens the full privacy text on demand. The switch and the version with Check now sit closer together, and the extra "checks are off" line is gone because the short line and "Off" already say it.
 - Updates: turning off "Check for updates automatically" now means no outside connection at all. The timers are removed, there is no check at launch, a check or download in progress is cancelled, and Check now and Install are unavailable. Settings shows a short plain note about what the check contacts and sends. The request also sends a fixed language header so the Mac's language list is not sent.

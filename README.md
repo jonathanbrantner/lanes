@@ -93,6 +93,10 @@ What you should know about that check:
   connection at all: no timer, no check at launch, and a check or download that is running is
   cancelled.
 
+Settings > Help also has "Lanes on GitHub" and "Report a problem" links. They do nothing until you
+click one, and then your browser opens the page. Lanes itself makes no request for them, so they do
+not change the rule above: with the switch off, Lanes makes no outside connection.
+
 To make sure a copy can never go online, build it with `LANES_NO_UPDATES=1 scripts/make-app.sh`
 (it adds the Info.plist key `LanesDisableUpdates`), or start Lanes with the environment variable
 `LANES_DISABLE_UPDATES=1`. Settings then shows updates as switched off and cannot turn them on.
