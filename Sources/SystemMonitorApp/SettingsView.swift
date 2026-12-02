@@ -36,7 +36,7 @@ struct SettingsView: View {
                 Image(systemName: "menubar.rectangle").frame(width: 26).help("Show in the menu bar")
                 Image(systemName: "square.grid.2x2").frame(width: 26).help("Show in the panel")
             }
-            .font(.system(size: 11)).foregroundStyle(.secondary).padding(.trailing, 10)
+            .font(.system(size: 11)).foregroundStyle(.secondary).padding(.trailing, Theme.cardPadding)
             SettingsGroup {
                 ForEach(MonitorItem.allCases) { item in
                     SettingsRow(title: item.title, symbol: item.symbol, color: item.color) {
@@ -75,10 +75,9 @@ struct SettingsView: View {
                 }
                 if monitor.logitechStatus.hasPrefix("open failed") {
                     Divider()
-                    HStack {
-                        Text("Mouse blocked: allow Lanes under Input Monitoring.").font(.caption).foregroundStyle(.orange)
-                        Spacer()
-                        Button("Open") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        WarningText("Mouse blocked: allow Lanes under Input Monitoring.")
+                        Button("Open Input Monitoring settings") {
                             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!)
                         }
                     }
@@ -116,18 +115,19 @@ struct SettingsView: View {
                         .toggleStyle(.checkbox).labelsHidden()
                 }
                 if loginItem.needsApproval {
-                    Text("macOS needs your approval first.").font(.caption).foregroundStyle(.secondary)
+                    Text("macOS needs your approval first.").font(Theme.caption).foregroundStyle(.secondary)
                     Button("Open Login Items settings") { loginItem.openSystemSettings() }.padding(.bottom, 8)
                 }
-                if let error = loginItem.error {
-                    Text(error).font(.caption).foregroundStyle(.red).padding(.bottom, 8)
+                if loginItem.error != nil {
+                    WarningText("Could not change Start at login. Try again, or add Lanes under Login Items in System Settings.", color: .red)
+                        .padding(.bottom, 8)
                 }
             }
 
             Button { showMore = true } label: {
                 SettingsGroup {
                     SettingsRow(title: "Chip and definitions") {
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(Theme.captionBold).foregroundStyle(.secondary)
                     }
                 }
                 .contentShape(Rectangle())
@@ -162,7 +162,7 @@ struct SettingsView: View {
                 .pickerStyle(.menu).labelsHidden().fixedSize()
             }
             Text("Temperature sensors differ per chip. Lanes picks yours; change it only if temperatures are missing.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(Theme.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
 
             Divider()
             accuracySection
@@ -199,19 +199,19 @@ struct SettingsView: View {
                 Button("Check now") { runAccuracyCheck() }
             }
             Text("Compares the memory numbers with macOS's own vm_stat. Activity Monitor uses the same counters.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .font(Theme.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 6) {
-                Text("Activity Monitor says").font(.caption)
+                Text("Activity Monitor says").font(Theme.caption)
                 TextField("GB", text: $calibrationText).frame(width: 56).textFieldStyle(.roundedBorder)
                 Button("Calibrate") { calibrate() }.disabled(Double(calibrationText.replacingOccurrences(of: ",", with: ".")) == nil)
                 if settings.memoryCalibration != 0 { Button("Reset") { settings.memoryCalibration = 0 } }
             }
             if settings.memoryCalibration != 0 {
                 Text(String(format: "Memory used is adjusted by %+.2f GB for this Mac.", Double(settings.memoryCalibration) / 1_073_741_824))
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(Theme.caption).foregroundStyle(.secondary)
             }
             if calibrationRefused {
-                Text("That is too far from Lanes' number to be a calibration.").font(.caption).foregroundStyle(.orange)
+                WarningText("That is too far from Lanes' number to be a calibration.")
             }
             if let lines = accuracy {
                 ForEach(lines, id: \.name) { line in
@@ -221,11 +221,11 @@ struct SettingsView: View {
                         Text(line.name)
                         Spacer()
                         Text(String(format: "%.2f vs %.2f GB  (%.2f%%)", line.lanesGB, line.referenceGB, line.differencePercent))
-                            .font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            .font(Theme.caption).monospacedDigit().foregroundStyle(.secondary)
                     }
                 }
             } else if accuracyFailed {
-                Text("Could not run the check.").font(.caption).foregroundStyle(.secondary)
+                Text("Could not run the check.").font(Theme.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -270,7 +270,7 @@ struct SettingsView: View {
                 Circle().fill(color ?? .clear).frame(width: 7, height: 7)
                 Text(title).fontWeight(.semibold)
             }
-            Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(text).font(Theme.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -282,8 +282,8 @@ private struct SettingsGroup<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
-            .padding(.horizontal, 10)
-            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+            .padding(.horizontal, Theme.cardPadding)
+            .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
     }
 }
 
@@ -309,7 +309,7 @@ private struct SectionHeader: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text.uppercased()).font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).tracking(0.5)
+        GroupTitle(text)
             .padding(.top, 2)
     }
 }
@@ -322,14 +322,35 @@ private struct IconToggle: View {
 
     var body: some View {
         Button { isOn.toggle() } label: {
+            // On is a filled box with a solid accent edge, off is a plain box with a faint edge, so
+            // the state does not depend on the tint alone.
             Image(systemName: symbol).font(.system(size: 12))
-                .foregroundStyle(isOn ? Color.accentColor : Color.primary.opacity(0.35))
-                .frame(width: 26, height: 22)
+                .foregroundStyle(isOn ? Color.accentColor : Color.primary.opacity(0.6))
+                .frame(width: 28, height: 24)
                 .background(isOn ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.05),
-                            in: RoundedRectangle(cornerRadius: 6))
+                            in: RoundedRectangle(cornerRadius: Theme.boxRadius))
+                .overlay {
+                    RoundedRectangle(cornerRadius: Theme.boxRadius)
+                        .strokeBorder(isOn ? Color.accentColor : Color.primary.opacity(0.3), lineWidth: isOn ? 1.5 : 1)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: Theme.boxRadius))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityValue(isOn ? "on" : "off")
+    }
+}
+
+/// A short warning: a colored icon, then text in the normal text color (colored text fails 4.5:1).
+private struct WarningText: View {
+    let text: String
+    var color: Color = .orange
+    init(_ text: String, color: Color = .orange) { self.text = text; self.color = color }
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(color).accessibilityHidden(true)
+            Text(text).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(Theme.caption)
     }
 }

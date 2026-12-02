@@ -297,7 +297,7 @@ struct PanelView: View {
             if monitor.deviceBatteries.isEmpty && monitor.laptopBattery == nil {
                 Text("No device with a battery is connected.").foregroundStyle(.secondary)
             }
-            Text("Updated about once a minute.").font(.caption).foregroundStyle(.secondary)
+            Text("Updated about once a minute.").font(Theme.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -320,25 +320,25 @@ struct PanelView: View {
             ForEach(parts.indices, id: \.self) { i in
                 let part = parts[i]
                 HStack(spacing: 8) {
-                    Text(part.0).font(.caption).foregroundStyle(.secondary).frame(width: 46, alignment: .leading)
+                    Text(part.0).font(Theme.caption).foregroundStyle(.secondary).frame(width: 46, alignment: .leading)
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
-                            RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.12))
-                            RoundedRectangle(cornerRadius: 4).fill(part.1 <= 20 ? Color.red : Color.green)
+                            RoundedRectangle(cornerRadius: Theme.innerRadius).fill(Color.primary.opacity(0.12))
+                            RoundedRectangle(cornerRadius: Theme.innerRadius).fill(part.1 <= 20 ? Color.red : Color.green)
                                 .frame(width: max(4, geo.size.width * CGFloat(part.1) / 100))
                         }
                     }
                     .frame(height: 10)
-                    Text("\(part.1)%").font(.caption).monospacedDigit()
+                    Text("\(part.1)%").font(Theme.caption).monospacedDigit()
                         .foregroundStyle(part.1 <= 20 ? Color.red : Color.primary)
                         .frame(width: 38, alignment: .trailing)
                 }
             }
-            ForEach(detail, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
+            ForEach(detail, id: \.self) { Text($0).font(Theme.caption).foregroundStyle(.secondary) }
         }
-        .padding(10)
+        .padding(Theme.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+        .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
     }
 
     // MARK: Sensors
@@ -372,18 +372,18 @@ struct PanelView: View {
                     .font(.system(size: 12))
                 }
             }
-            .padding(10)
+            .padding(Theme.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+            .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
             Button { showAllSensors.toggle() } label: {
                 HStack {
                     Text(showAllSensors ? "Hide all readings" : "Show all \(readings.count) readings")
                     Spacer()
                     Image(systemName: showAllSensors ? "chevron.up" : "chevron.down").font(.system(size: 8, weight: .bold))
                 }
-                .font(.caption).foregroundStyle(.secondary)
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                .font(Theme.caption).foregroundStyle(.secondary)
+                .padding(.horizontal, Theme.cardPadding).padding(.vertical, 6)
+                .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
             }
             .buttonStyle(.plain)
             if showAllSensors {
@@ -396,13 +396,13 @@ struct PanelView: View {
                                 Text(sensorText(readings[i])).monospacedDigit()
                                     .foregroundStyle(readings[i].kind == .temperature ? Color.red : Color.primary)
                             }
-                            .font(.caption)
+                            .font(Theme.caption)
                         }
                     }
-                    .padding(10)
+                    .padding(Theme.cardPadding)
                 }
                 .frame(maxHeight: 260)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
             }
         }
     }
@@ -419,17 +419,16 @@ struct PanelView: View {
                     Spacer()
                     Image(systemName: showAllPowerReadings ? "chevron.up" : "chevron.down").font(.system(size: 8, weight: .bold))
                 }
-                .font(.caption).foregroundStyle(.secondary)
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                .font(Theme.caption).foregroundStyle(.secondary)
+                .padding(.horizontal, Theme.cardPadding).padding(.vertical, 6)
+                .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
             }
             .buttonStyle(.plain)
             if showAllPowerReadings {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(groups.indices, id: \.self) { g in
-                            Text(groups[g].title.uppercased())
-                                .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).tracking(0.5)
+                            GroupTitle(groups[g].title)
                                 .padding(.top, g == 0 ? 0 : 6)
                             ForEach(groups[g].readings.indices, id: \.self) { i in
                                 HStack {
@@ -437,14 +436,14 @@ struct PanelView: View {
                                     Spacer(minLength: 6)
                                     Text(sensorText(groups[g].readings[i])).monospacedDigit()
                                 }
-                                .font(.caption)
+                                .font(Theme.caption)
                             }
                         }
                     }
-                    .padding(10)
+                    .padding(Theme.cardPadding)
                 }
                 .frame(maxHeight: 260)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
             }
         }
     }
@@ -469,9 +468,8 @@ struct PanelView: View {
         let cores = Double(max(ProcessInfo.processInfo.activeProcessorCount, 1))
         let top = max(list.map { byMemory ? Double($0.footprintBytes) : $0.cpuPercent / cores }.max() ?? 1, 1)
         return VStack(alignment: .leading, spacing: 6) {
-            Text(byMemory ? "MOST MEMORY" : "BUSIEST APPS")
-                .font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary).tracking(0.5)
-            if list.isEmpty { Text("Waiting for data").font(.caption).foregroundStyle(.secondary) }
+            GroupTitle(byMemory ? "Most memory" : "Busiest apps")
+            if list.isEmpty { Text("Waiting for data").font(Theme.caption).foregroundStyle(.secondary) }
             ForEach(list, id: \.name) { p in
                 let value = byMemory ? Double(p.footprintBytes) : p.cpuPercent / cores
                 HStack(spacing: 8) {
@@ -493,9 +491,9 @@ struct PanelView: View {
                 }
             }
         }
-        .padding(10)
+        .padding(Theme.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+        .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
     }
 
     /// The app's own icon, or a terminal symbol for command line tools.
@@ -545,11 +543,11 @@ struct PanelView: View {
                     }
                 }
             }
-            .padding(10)
+            .padding(Theme.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+            .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
             Text("macOS does not report what a device on a port draws, so that sits in the last row.")
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(Theme.caption).foregroundStyle(.secondary)
             powerReadingsList
         }
     }
@@ -584,7 +582,7 @@ struct PanelView: View {
                         Text("↓").foregroundStyle(Color(nsColor: .systemBlue)); Text("\(r.read) MB/s").monospacedDigit()
                         Text("↑").foregroundStyle(Color(nsColor: .systemOrange)); Text("\(r.write) MB/s").monospacedDigit()
                     }
-                    .font(.caption)
+                    .font(Theme.caption)
                     HistoryChart(values: zoomed(samples.map(\.read), minSpan: 1, floor: 0, padding: 0.3),
                                  color: Color(nsColor: .systemBlue),
                                  scrub: scrub(samples.map(\.read)) { Monitor.speed($0) }).frame(height: 28)
@@ -592,12 +590,12 @@ struct PanelView: View {
                                  color: Color(nsColor: .systemOrange),
                                  scrub: scrub(samples.map(\.write)) { Monitor.speed($0) }).frame(height: 28)
                 }
-                .padding(8)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                .padding(Theme.cardPadding)
+                .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
             }
             let hidden = monitor.network.count - monitor.activeNetwork.count
             if hidden > 0 {
-                Text("\(hidden) idle connection\(hidden == 1 ? "" : "s") hidden").font(.caption).foregroundStyle(.secondary)
+                Text("\(hidden) idle connection\(hidden == 1 ? "" : "s") hidden").font(Theme.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -623,9 +621,9 @@ struct PanelView: View {
                 MemoryBar(ram: ram).frame(height: 8)
                 // How much memory macOS has squeezed, over the last minute: rising means pressure is building.
                 HStack {
-                    Text("Compressed over time").font(.caption).foregroundStyle(.secondary)
+                    Text("Compressed over time").font(Theme.caption).foregroundStyle(.secondary)
                     Spacer()
-                    Text(bytes(ram.compressedBytes)).font(.caption).monospacedDigit()
+                    Text(bytes(ram.compressedBytes)).font(Theme.caption).monospacedDigit()
                 }
                 HistoryChart(values: zoomed(monitor.compressedHistory, minSpan: 100_000_000, floor: 0, padding: 20_000_000),
                              color: .purple,
@@ -637,14 +635,14 @@ struct PanelView: View {
                     legend("Compressed", ram.compressedBytes, .purple)
                     if ram.otherBytes > 0 { legend("Other", ram.otherBytes, .gray) }
                 }
-                .font(.caption)
+                .font(Theme.caption)
                 busiestApps(byMemory: true)
                 HStack {
                     Text("Cached files \(bytes(ram.cachedBytes))")
                     Spacer()
                     Text("Swap used \(bytes(ram.swapUsedBytes))")
                 }
-                .font(.caption)
+                .font(Theme.caption)
                 .foregroundStyle(.secondary)
             } else {
                 Text("Unavailable").foregroundStyle(.secondary)
@@ -708,10 +706,10 @@ struct PanelView: View {
             HStack(spacing: 6) {
                 Circle().fill(color).frame(width: 7, height: 7)
                 Text(cluster.name).font(.system(size: 12, weight: .semibold))
-                Text("\(cluster.cpus.count) cores").font(.caption).foregroundStyle(.secondary)
+                Text("\(cluster.cpus.count) cores").font(Theme.caption).foregroundStyle(.secondary)
                 Spacer()
                 if settings.showTemperatures, let c = monitor.thermal?.clusterC[cluster.kind] {
-                    Text(settings.temperature(c)).font(.caption).monospacedDigit().foregroundStyle(.red)
+                    Text(settings.temperature(c)).font(Theme.caption).monospacedDigit().foregroundStyle(.red)
                 }
                 Text(average.map { percent($0) } ?? "-").font(.system(size: 12, design: .monospaced))
             }
@@ -723,8 +721,8 @@ struct PanelView: View {
                 }
             }
         }
-        .padding(10)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+        .padding(Theme.cardPadding)
+        .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
     }
 
     /// macOS reports no per-GPU-core numbers without admin rights, so the boxes are the three loads
@@ -754,9 +752,9 @@ struct PanelView: View {
             }
             if settings.showTemperatures, let sensors = monitor.thermal?.gpuSensorsC, !sensors.isEmpty {
                 HStack {
-                    Text("GPU sensors").font(.caption.weight(.semibold))
+                    Text("GPU sensors").font(Theme.captionBold)
                     Spacer()
-                    Text("\(sensors.count) sensors, not cores").font(.caption2).foregroundStyle(.secondary)
+                    Text("\(sensors.count) sensors, not cores").font(Theme.caption).foregroundStyle(.secondary)
                 }
                 .padding(.top, 2)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 4), spacing: 5) {
@@ -872,7 +870,7 @@ struct HistoryChart: View {
                 }
             }
             .background(Color.primary.opacity(0.05))
-            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .clipShape(RoundedRectangle(cornerRadius: Theme.innerRadius))
             .contentShape(Rectangle())
             .onContinuousHover { phase in
                 guard let scrub else { return }
@@ -896,7 +894,7 @@ struct HistoryChart: View {
                 .position(x: point.x, y: size.height / 2)
             Circle().fill(color).overlay(Circle().stroke(Color.primary.opacity(0.8), lineWidth: 1))
                 .frame(width: 5, height: 5).position(point)
-            Text(text).font(.system(size: 9, weight: .medium, design: .monospaced))
+            Text(text).font(.system(size: 11, weight: .medium, design: .monospaced))
                 .padding(.horizontal, 3).padding(.vertical, 1)
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 3))
                 .padding(2)
