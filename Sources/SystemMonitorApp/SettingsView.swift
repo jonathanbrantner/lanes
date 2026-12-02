@@ -1,7 +1,7 @@
 import SwiftUI
 import SystemMonitorCore
 
-/// Settings: one page with short sub tabs (Items, Display, General, Updates, Help). The panel is an
+/// Settings: one page with three short sub tabs (Items, General, Help). The panel is an
 /// NSPopover that resizes to its content, so each tab stays short and long material is folded.
 struct SettingsView: View {
     @ObservedObject var monitor: Monitor
@@ -14,8 +14,6 @@ struct SettingsView: View {
     @State private var showUpdateDetails = false
     @State private var updatesOpen = false
     @State private var showCalibrate = false
-    @State private var openSections: Set<String> = []
-    @State private var openTerms: Set<String> = []
     @State private var accuracy: [AccuracyLine]?
     @State private var accuracyFailed = false
     @State private var calibrationText = ""
@@ -23,7 +21,7 @@ struct SettingsView: View {
 
     /// Settings sub tabs, each short. The most used one comes first.
     private enum Tab: String, CaseIterable, Identifiable {
-        case items = "Items", display = "Display", general = "General", updates = "Updates", more = "Help"
+        case items = "Items", general = "General", more = "Help"
         var id: String { rawValue }
     }
 
@@ -31,7 +29,7 @@ struct SettingsView: View {
         mainPage.controlSize(.small)
     }
 
-    /// Five short names in a segmented control; if they do not fit (a narrow panel or larger text), a menu instead.
+    /// Three short names in a segmented control; if they do not fit (a narrow panel or larger text), a menu instead.
     private var tabPicker: some View {
         ViewThatFits(in: .horizontal) {
             Picker("Settings section", selection: $tab) {
@@ -56,10 +54,13 @@ struct SettingsView: View {
             header("Settings", action: back)
             tabPicker
             switch tab {
-            case .items: itemsTab
-            case .display: displayTab
-            case .general: generalTab
-            case .updates: updatesTab
+            case .items:
+                itemsTab
+                SectionHeader("Display")
+                displayTab
+            case .general:
+                generalTab
+                updatesTab
             case .more: moreTab
             }
         }
@@ -315,93 +316,102 @@ struct SettingsView: View {
                 Divider()
                 accuracySection
             }
-            SectionHeader("What the words mean")
             ForEach(Self.glossary, id: \.title) { section in
+                SectionHeader(section.title)
                 SettingsGroup {
-                    foldRow(section.title, count: section.terms.count, isOpen: openSections.contains(section.title)) {
-                        toggle(&openSections, section.title)
-                    }
-                    if openSections.contains(section.title) {
-                        ForEach(section.terms, id: \.term) { t in
-                            Divider()
-                            termRow(t)
-                        }
+                    ForEach(Array(section.terms.enumerated()), id: \.element.term) { i, t in
+                        if i > 0 { Divider() }
+                        termRow(t)
                     }
                 }
             }
+            SectionHeader("About")
+            aboutGroup
         }
     }
 
-    private func toggle(_ set: inout Set<String>, _ key: String) {
-        if set.contains(key) { set.remove(key) } else { set.insert(key) }
+    private static let repoURL = URL(string: "https://github.com/jonathanbrantner/lanes")!
+    private static let issuesURL = URL(string: "https://github.com/jonathanbrantner/lanes/issues")!
+
+    /// Version, license and two links. A link only opens when it is clicked, and it opens the user's browser;
+    /// Lanes itself makes no request, so "off means no outside connection" stays true.
+    private var aboutGroup: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            SettingsGroup {
+                SettingsRow(title: "Lanes \(updater.currentVersionText)") {
+                    Text("MIT license").font(Theme.caption).foregroundStyle(.secondary)
+                }
+                Divider()
+                linkRow("Lanes on GitHub", Self.repoURL)
+                Divider()
+                linkRow("Report a problem", Self.issuesURL)
+            }
+            Text("Links open in your browser. Lanes itself sends nothing.")
+                .font(Theme.caption).foregroundStyle(.secondary).padding(.leading, Theme.cardPadding)
+        }
     }
 
-    private func foldRow(_ title: String, count: Int, isOpen: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private func linkRow(_ title: String, _ url: URL) -> some View {
+        Button { NSWorkspace.shared.open(url) } label: {
             HStack(spacing: 6) {
-                Image(systemName: "chevron.right").font(Theme.captionBold).foregroundStyle(.secondary)
-                    .rotationEffect(.degrees(isOpen ? 90 : 0)).frame(width: 12).accessibilityHidden(true)
                 Text(title)
                 Spacer(minLength: 8)
-                Text("\(count)").font(Theme.caption).foregroundStyle(.secondary)
+                Image(systemName: "arrow.up.right").font(Theme.captionBold).foregroundStyle(.secondary).accessibilityHidden(true)
             }
             .frame(minHeight: 30).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
-        .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
+        .accessibilityHint("Opens in your browser")
+        .help("Opens \(url.absoluteString) in your browser. Lanes itself makes no request.")
     }
 
-    /// One term on one line. Its sentence shows when tapped (or read aloud by VoiceOver as the value).
+    /// One term with its short definition under it, always visible. The longer text is a hover tooltip
+    /// (and VoiceOver reads it as a hint).
     private func termRow(_ t: GlossaryTerm) -> some View {
-        let open = openTerms.contains(t.term)
-        return VStack(alignment: .leading, spacing: 2) {
-            Button { toggle(&openTerms, t.term) } label: {
-                HStack(spacing: 6) {
-                    Circle().fill(t.color ?? .clear).frame(width: 7, height: 7).accessibilityHidden(true)
-                    Text(t.term)
-                    Spacer(minLength: 8)
-                    Image(systemName: open ? "chevron.up" : "chevron.down").font(Theme.captionBold)
-                        .foregroundStyle(.secondary).accessibilityHidden(true)
-                }
-                .frame(minHeight: 26).contentShape(Rectangle())
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Circle().fill(t.color ?? .clear).frame(width: 7, height: 7).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(t.term).fontWeight(.semibold)
+                Text(t.short).font(Theme.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(t.term)
-            .accessibilityValue(t.text)
-            if open {
-                Text(t.text).font(Theme.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true).padding(.leading, 13).padding(.bottom, 8)
-            }
+            Spacer(minLength: 0)
         }
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(t.text)
+        .help(t.text)
     }
 
-    struct GlossaryTerm { let term: String; let text: String; let color: Color? }
+    struct GlossaryTerm { let term: String; let short: String; let text: String; let color: Color? }
     struct GlossarySection { let title: String; let terms: [GlossaryTerm] }
 
-    /// The same definitions as before, one sentence each, in three groups.
+    /// The same definitions as before, a short line each for the list and a longer tooltip, in three groups.
     static let glossary: [GlossarySection] = [
         GlossarySection(title: "Memory", terms: [
-            GlossaryTerm(term: "App Memory", text: "Memory used by the apps you run and their helpers.", color: .blue),
-            GlossaryTerm(term: "Wired", text: "Memory the system must keep in RAM. It cannot be compressed or swapped out.", color: .orange),
-            GlossaryTerm(term: "Compressed", text: "Memory macOS squeezed to make room: slower than normal memory, faster than swap.", color: .purple),
-            GlossaryTerm(term: "Other", text: "Counted as used but not in the three above, such as purgeable and kernel-reserved pages.", color: .gray),
-            GlossaryTerm(term: "Cached files", text: "File data kept in RAM for speed. Not counted as used; macOS frees it when apps need space.", color: nil),
-            GlossaryTerm(term: "Swap used", text: "Memory moved to the SSD because RAM is full. A lot of swap makes the Mac slower.", color: nil),
-            GlossaryTerm(term: "Pressure", text: "How hard macOS works to find free memory. \"Under pressure\" means heavy compressing or swapping.", color: nil),
+            GlossaryTerm(term: "App Memory", short: "Memory used by your apps and their helpers.", text: "Memory used by the apps you run and their helpers.", color: .blue),
+            GlossaryTerm(term: "Wired", short: "Memory the system keeps in RAM, never swapped.", text: "Memory the system must keep in RAM. It cannot be compressed or swapped out.", color: .orange),
+            GlossaryTerm(term: "Compressed", short: "Memory squeezed to make room, slower than normal.", text: "Memory macOS squeezed to make room: slower than normal memory, faster than swap.", color: .purple),
+            GlossaryTerm(term: "Other", short: "Used memory not in the three above.", text: "Counted as used but not in the three above, such as purgeable and kernel-reserved pages.", color: .gray),
+            GlossaryTerm(term: "Cached files", short: "File data kept in RAM for speed.", text: "File data kept in RAM for speed. Not counted as used; macOS frees it when apps need space.", color: nil),
+            GlossaryTerm(term: "Swap used", short: "Memory moved to the SSD because RAM is full.", text: "Memory moved to the SSD because RAM is full. A lot of swap makes the Mac slower.", color: nil),
+            GlossaryTerm(term: "Pressure", short: "How hard macOS works to free memory.", text: "How hard macOS works to find free memory. \"Under pressure\" means heavy compressing or swapping.", color: nil),
         ]),
         GlossarySection(title: "Temperatures", terms: [
-            GlossaryTerm(term: "CPU / GPU temp", text: "Average of that chip's sensors. Memory temperature only shows on chips that have a memory sensor.", color: .red),
-            GlossaryTerm(term: "Avg temp", text: "Average of the CPU, GPU, memory (if available) and SSD temperatures.", color: .red),
-            GlossaryTerm(term: "Fan", text: "Current fan speed in revolutions per minute.", color: nil),
-            GlossaryTerm(term: "Warm / Throttling", text: "macOS's own heat level. Throttling means it is slowing the Mac down to cool off.", color: .orange),
+            GlossaryTerm(term: "CPU / GPU temp", short: "Average of that chip's sensors.", text: "Average of that chip's sensors. Memory temperature only shows on chips that have a memory sensor.", color: .red),
+            GlossaryTerm(term: "Avg temp", short: "Average of CPU, GPU, memory and SSD.", text: "Average of the CPU, GPU, memory (if available) and SSD temperatures.", color: .red),
+            GlossaryTerm(term: "Fan", short: "Current fan speed in RPM.", text: "Current fan speed in revolutions per minute.", color: nil),
+            GlossaryTerm(term: "Warm / Throttling", short: "macOS heat level; throttling slows the Mac.", text: "macOS's own heat level. Throttling means it is slowing the Mac down to cool off.", color: .orange),
         ]),
         GlossarySection(title: "Other", terms: [
-            GlossaryTerm(term: "Cores", text: "One of your processor's workers. The CPU page groups them as Efficiency (light tasks) and Performance or Super (heavy tasks), with one temperature per group.", color: .indigo),
-            GlossaryTerm(term: "GPU sensors", text: "macOS gives no per-GPU-core numbers, so Lanes shows Renderer and Tiler load and the GPU's temperature sensors (S1, S2 ...). Sensors are not cores.", color: .purple),
-            GlossaryTerm(term: "Network", text: "Download (blue) and upload (orange) per connection. Wi-Fi and Ethernet only; VPN and internal links are not counted twice.", color: .cyan),
-            GlossaryTerm(term: "Drive corner", text: "Free space on the drive. It turns into a red SMART warning if macOS reports the drive as failing.", color: nil),
-            GlossaryTerm(term: "Batteries", text: "Your Mac's battery and connected Bluetooth devices that report one. The menu bar shows the lowest level.", color: .pink),
+            GlossaryTerm(term: "Cores", short: "Your processor's workers, grouped by task weight.", text: "One of your processor's workers. The CPU page groups them as Efficiency (light tasks) and Performance or Super (heavy tasks), with one temperature per group.", color: .indigo),
+            GlossaryTerm(term: "GPU sensors", short: "Renderer and Tiler load plus temperature sensors.", text: "macOS gives no per-GPU-core numbers, so Lanes shows Renderer and Tiler load and the GPU's temperature sensors (S1, S2 ...). Sensors are not cores.", color: .purple),
+            GlossaryTerm(term: "Network", short: "Download and upload on Wi-Fi and Ethernet.", text: "Download (blue) and upload (orange) per connection. Wi-Fi and Ethernet only; VPN and internal links are not counted twice.", color: .cyan),
+            GlossaryTerm(term: "Drive corner", short: "Free space, or a red SMART warning.", text: "Free space on the drive. It turns into a red SMART warning if macOS reports the drive as failing.", color: nil),
+            GlossaryTerm(term: "Batteries", short: "Your Mac and Bluetooth devices that report one.", text: "Your Mac's battery and connected Bluetooth devices that report one. The menu bar shows the lowest level.", color: .pink),
         ]),
     ]
 
