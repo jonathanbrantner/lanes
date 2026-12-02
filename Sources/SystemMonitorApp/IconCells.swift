@@ -10,7 +10,11 @@ extension Monitor {
     func iconCells() -> [IconCell] {
         // Built in any order, then sorted into the same order as the panel and Settings.
         var placed: [(item: MonitorItem, cell: IconCell)] = []
-        func put(_ item: MonitorItem, _ cell: IconCell) { placed.append((item, cell)) }
+        func put(_ item: MonitorItem, _ cell: IconCell) {
+            var cell = cell
+            cell.spoken = item.title + " " + cell.spokenValue
+            placed.append((item, cell))
+        }
         let on = settings.menuBarItems
         let icons = settings.menuBarIcons
 

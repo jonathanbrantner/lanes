@@ -69,8 +69,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func updateIcon() {
         guard let button = statusItem?.button else { return }
-        let image = IconRenderer.image(cells: monitor.iconCells())
+        let cells = monitor.iconCells()
+        let image = IconRenderer.image(cells: cells)
         if button.image !== image { button.image = image }
+        // The icon is a picture, so VoiceOver needs the numbers as words.
+        let spoken = cells.isEmpty ? "Lanes" : "Lanes, " + cells.map(\.spoken).filter { !$0.isEmpty }.joined(separator: ", ")
+        if button.accessibilityLabel() != spoken { button.setAccessibilityLabel(spoken) }
     }
 
     @objc private func togglePopover(_ sender: Any?) {

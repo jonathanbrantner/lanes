@@ -30,6 +30,24 @@ struct IconCell {
     var labelAccent: (text: String, color: NSColor)?
     /// Draw the accent before the value instead of after it.
     var accentFirst = false
+    /// What VoiceOver says for this cell, e.g. "CPU 23 percent". Filled in by Monitor.iconCells().
+    var spoken = ""
+
+    /// The cell's numbers as words: "23 percent", "down 1.2 up 0.1". A "!" becomes "warning".
+    var spokenValue: String {
+        let raw: String
+        switch layout {
+        case .labeled(_, let value), .icon(_, _, let value), .meter(_, _, let value): raw = value
+        case .twoRows(let top, let bottom): raw = "\(top.symbol) \(top.text) \(bottom.symbol) \(bottom.text)"
+        }
+        return (raw + (accent.map { " " + $0.text } ?? ""))
+            .replacingOccurrences(of: "%", with: " percent")
+            .replacingOccurrences(of: "↓", with: "down ")
+            .replacingOccurrences(of: "↑", with: "up ")
+            .replacingOccurrences(of: "!", with: " warning")
+            .replacingOccurrences(of: "°", with: " degrees")
+            .split(separator: " ").joined(separator: " ")
+    }
 
     var isIconStyle: Bool {
         if case .icon = layout { return true }
