@@ -73,8 +73,8 @@ struct SettingsView: View {
             // What to show: one row per item, two icon buttons (menu bar, panel).
             HStack(spacing: 4) {
                 Spacer()
-                Image(systemName: "menubar.rectangle").frame(width: 26).help("Show in the menu bar")
-                Image(systemName: "square.grid.2x2").frame(width: 26).help("Show in the panel")
+                Image(systemName: "menubar.rectangle").frame(width: 28).help("Show in the menu bar")
+                Image(systemName: "square.grid.2x2").frame(width: 28).help("Show in the panel")
             }
             .font(.system(size: 11)).foregroundStyle(.secondary).padding(.trailing, Theme.cardPadding)
             SettingsGroup {
