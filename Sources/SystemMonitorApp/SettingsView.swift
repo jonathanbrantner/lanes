@@ -129,7 +129,10 @@ struct SettingsView: View {
                 SettingsRow(title: "Check for updates automatically") {
                     Toggle("Check for updates automatically", isOn: $settings.checkForUpdates)
                         .toggleStyle(.checkbox).labelsHidden()
+                        .disabled(updater.hardDisabled)
                 }
+                Text(updateDisclaimer).font(Theme.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
                 Divider()
                 SettingsRow(title: "Version \(updater.currentVersionText)") {
                     updateStatus
@@ -153,15 +156,28 @@ struct SettingsView: View {
 
     /// "Check now" at the right of the version row, with the result in words under it.
     @ViewBuilder private var updateStatus: some View {
-        if case .checking = updater.state {
+        if !(settings.checkForUpdates && !updater.hardDisabled) {
+            Text("Off").foregroundStyle(.secondary)
+        } else if case .checking = updater.state {
             Text("Checking...").foregroundStyle(.secondary)
         } else {
-            Button("Check now") { Task { await updater.check(manual: true) } }
+            Button("Check now") { updater.startCheck(manual: true) }
         }
+    }
+
+    /// What the update check does and does not do. Kept true by Updater.swift and the Net session in it.
+    private var updateDisclaimer: String {
+        if updater.hardDisabled { return "Updates are switched off in this copy of Lanes. It makes no outside connection at all." }
+        return """
+            Lanes goes online only to ask GitHub if a newer version exists. The request says "Lanes-updater" and nothing else: \
+            no identifiers, no usage data, nothing about you or your Mac, and no other server is contacted. \
+            Nothing installs until you press Install. When this is off, Lanes makes no outside connection at all.
+            """
     }
 
     private var updateResult: String? {
         switch updater.state {
+        case _ where !settings.checkForUpdates || updater.hardDisabled: "Update checks are off, so Lanes is not connecting to anything."
         case .upToDate: "Lanes is up to date."
         case .available(let info): "Version \(info.version.description) is available. Install it from the panel."
         case .failed(let message): message
