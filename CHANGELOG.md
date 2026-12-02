@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 2.1.0 (2026-12-01): simpler settings, updater, accessibility
+
 - Settings: all settings live in one Settings page with three short tabs: Items (what to show, plus Temperatures, Panel and Menu bar), General (Update every, Start at login and the Updates block) and Help. Every setting is still there. The old "Chip and definitions" page is the Help tab.
 - Settings: the updates block folds into one row ("Updates, on, v2.0.0" with its switch) inside General and opens to the short note, "What does this send?" and Version with Check now.
 - Settings: Help is short. Chip is one row, Memory accuracy is one row with Check now (the Activity Monitor field opens from "Calibrate to Activity Monitor"), and the definitions are one flat list in Memory, Temperatures and Other, each with a short line and the longer text as a hover tooltip.
