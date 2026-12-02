@@ -44,7 +44,7 @@ separate read and write speeds, and stays out of the way.
 - Settings for what shows in the menu bar and in the panel, the update interval
   (1, 2 or 5 seconds), and start at login.
 - Light: one low-priority sampler thread, one kernel call per reading, nothing drawn while
-  the panel is closed. No helper tool, no admin rights, no network.
+  the panel is closed. No helper tool, no admin rights. The only network use is the optional update check (see Updates), which you can switch off.
 
 ## Install
 
@@ -75,9 +75,23 @@ your Mac and copies it to `/Applications`. Then open Lanes like any other app.
 
 Lanes looks for a newer release on GitHub shortly after launch and then about once a day, only
 while its panel is closed. If there is one, the panel shows "Update available" with **Install**
-and **Release notes**. The check is one request to the public GitHub API with the User-Agent
-`Lanes-updater`: no account, no token, nothing about you or your Mac. Turn it off in Settings
-under "Check for updates automatically".
+and **Release notes**.
+
+What you should know about that check:
+
+- Lanes goes online only to ask GitHub if a newer version exists. It contacts GitHub's release
+  address and nothing else. (Installing downloads the zip from GitHub too.)
+- The request says "Lanes-updater" as its name and nothing else: no account, no token, no cookies,
+  no identifiers, no usage data, nothing about you or your Mac. GitHub sees the normal network
+  address any website sees. Lanes sends no information to any other server or anywhere else.
+- Nothing is installed until you press **Install**.
+- Turn it off in Settings under "Check for updates automatically" and Lanes makes no outside
+  connection at all: no timer, no check at launch, and a check or download that is running is
+  cancelled.
+
+To make sure a copy can never go online, build it with `LANES_NO_UPDATES=1 scripts/make-app.sh`
+(it adds the Info.plist key `LanesDisableUpdates`), or start Lanes with the environment variable
+`LANES_DISABLE_UPDATES=1`. Settings then shows updates as switched off and cannot turn them on.
 
 Install downloads the release zip over HTTPS and checks its SHA-256 (published with the release),
 the code signature (`codesign --verify --deep --strict`), the bundle identifier and the Team ID
