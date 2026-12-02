@@ -84,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if popover.isShown {
             popover.performClose(sender)
         } else {
-            let host = NSHostingController(rootView: PanelView(monitor: monitor))
+            let host = NSHostingController(rootView: PanelView(monitor: monitor, metrics: .forScreen(button.window?.screen)))
             host.sizingOptions = [.preferredContentSize]   // popover follows the content's size
             popover.contentViewController = host
             NSApplication.shared.activate(ignoringOtherApps: true)

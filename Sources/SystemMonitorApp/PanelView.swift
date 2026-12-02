@@ -42,12 +42,21 @@ struct PanelView: View {
         nonmutating set { settings.openDetail = newValue }
     }
 
-    init(monitor: Monitor) {
+    let metrics: PanelMetrics
+
+    init(monitor: Monitor, metrics: PanelMetrics = .standard) {
+        self.metrics = metrics
         self.monitor = monitor
         self.settings = monitor.settings
     }
 
     var body: some View {
+        FitScroll(maxHeight: metrics.maxHeight) { page.padding(14) }
+            .frame(width: metrics.width)
+            .onAppear { loginItem.refresh() }
+    }
+
+    private var page: some View {
         Group {
             if showSettings {
                 SettingsView(monitor: monitor, settings: settings, loginItem: loginItem) {
@@ -59,9 +68,6 @@ struct PanelView: View {
                 mainPanel
             }
         }
-        .padding(14)
-        .frame(width: 320)
-        .onAppear { loginItem.refresh() }
     }
 
     // MARK: Main panel
