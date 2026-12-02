@@ -31,6 +31,7 @@ struct PanelView: View {
     @ObservedObject var monitor: Monitor
     @ObservedObject private var settings: Settings
     @StateObject private var loginItem = LoginItem()
+    @ObservedObject private var updater = Updater.shared
     @State private var showSettings = false
     @State private var showAllSensors = false
     @State private var showAllPowerReadings = false
@@ -94,6 +95,7 @@ struct PanelView: View {
                     }
                 }
             }
+            if case .available(let info) = updater.state { UpdateRow(updater: updater, info: info) }
             HStack {
                 Button("Settings") { showSettings = true }
                 Spacer()
@@ -934,5 +936,34 @@ struct MemoryBar: View {
 
     private func segment(_ value: Double, _ total: Double, _ width: CGFloat, _ color: Color) -> some View {
         Rectangle().fill(color).frame(width: width * CGFloat(min(value / total, 1)))
+    }
+}
+
+/// A quiet row shown only when a newer release exists: the version, then Install and Release notes.
+struct UpdateRow: View {
+    @ObservedObject var updater: Updater
+    let info: ReleaseInfo
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: "arrow.down.circle").foregroundStyle(Color.accentColor).accessibilityHidden(true)
+                Text("Update available: v\(info.version.description)")
+                Spacer(minLength: 4)
+                if case .installing(let step) = updater.state {
+                    Text(step + "...").foregroundStyle(.secondary)
+                } else {
+                    Button("Install") { Task { await updater.install() } }
+                    Button("Release notes") { NSWorkspace.shared.open(info.notesURL) }
+                }
+            }
+            if let error = updater.installError {
+                Text(error).font(Theme.caption).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .font(Theme.caption)
+        .controlSize(.small)
+        .padding(Theme.cardPadding)
+        .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
     }
 }

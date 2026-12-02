@@ -21,6 +21,9 @@ swift scripts/make-icon.swift "build/${APP_NAME}.iconset"
 iconutil -c icns "build/${APP_NAME}.iconset" -o "$APP/Contents/Resources/${APP_NAME}.icns"
 rm -rf "build/${APP_NAME}.iconset"
 
+# The updater copies this out and runs it after Lanes quits, to swap in a new version.
+cp scripts/update-helper.sh "$APP/Contents/Resources/update-helper.sh"
+
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

@@ -104,6 +104,10 @@ final class Settings: ObservableObject {
     @Published var menuBarIcons: Bool {
         didSet { UserDefaults.standard.set(menuBarIcons, forKey: "menuBarIcons") }
     }
+    /// Look for a newer Lanes on GitHub about once a day. On by default.
+    @Published var checkForUpdates: Bool {
+        didSet { UserDefaults.standard.set(checkForUpdates, forKey: "checkForUpdates") }
+    }
     /// nil = detect from this Mac's CPU name.
     @Published var chipOverride: ChipFamily? {
         didSet { UserDefaults.standard.set(chipOverride?.rawValue, forKey: Self.chipKey) }
@@ -136,6 +140,7 @@ final class Settings: ObservableObject {
         showTemperatures = UserDefaults.standard.object(forKey: Self.showTempKey) as? Bool ?? true
         useFahrenheit = UserDefaults.standard.bool(forKey: Self.unitKey)
         menuBarIcons = UserDefaults.standard.bool(forKey: "menuBarIcons")
+        checkForUpdates = UserDefaults.standard.object(forKey: "checkForUpdates") as? Bool ?? true
         panelList = UserDefaults.standard.bool(forKey: "panelList")
         memoryCalibration = Int64(UserDefaults.standard.double(forKey: "memoryCalibration"))
         chipOverride = UserDefaults.standard.string(forKey: Self.chipKey).flatMap(ChipFamily.init(rawValue:))

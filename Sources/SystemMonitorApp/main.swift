@@ -51,6 +51,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             .sink { [weak self] _ in self?.updateIcon() }
             .store(in: &cancellables)
 
+        Updater.shared.start(settings: monitor.settings, panelOpen: { [weak self] in self?.popover.isShown ?? false })
+
         // Testing aid: LANES_OPEN=main|cpu|memory opens the panel on that page at launch, so its CPU
         // cost can be measured without clicking.
         if let page = ProcessInfo.processInfo.environment["LANES_OPEN"] {

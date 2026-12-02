@@ -9,6 +9,7 @@ struct SettingsView: View {
     @ObservedObject var monitor: Monitor
     @ObservedObject var settings: Settings
     @ObservedObject var loginItem: LoginItem
+    @ObservedObject private var updater = Updater.shared
     let back: () -> Void
 
     @State private var showMore = false
@@ -124,6 +125,20 @@ struct SettingsView: View {
                 }
             }
 
+            SettingsGroup {
+                SettingsRow(title: "Check for updates automatically") {
+                    Toggle("Check for updates automatically", isOn: $settings.checkForUpdates)
+                        .toggleStyle(.checkbox).labelsHidden()
+                }
+                Divider()
+                SettingsRow(title: "Version \(updater.currentVersionText)") {
+                    updateStatus
+                }
+                if let result = updateResult {
+                    Text(result).font(Theme.caption).foregroundStyle(.secondary).padding(.bottom, 8)
+                }
+            }
+
             Button { showMore = true } label: {
                 SettingsGroup {
                     SettingsRow(title: "Chip and definitions") {
@@ -133,6 +148,24 @@ struct SettingsView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    /// "Check now" at the right of the version row, with the result in words under it.
+    @ViewBuilder private var updateStatus: some View {
+        if case .checking = updater.state {
+            Text("Checking...").foregroundStyle(.secondary)
+        } else {
+            Button("Check now") { Task { await updater.check(manual: true) } }
+        }
+    }
+
+    private var updateResult: String? {
+        switch updater.state {
+        case .upToDate: "Lanes is up to date."
+        case .available(let info): "Version \(info.version.description) is available. Install it from the panel."
+        case .failed(let message): message
+        default: nil
         }
     }
 
