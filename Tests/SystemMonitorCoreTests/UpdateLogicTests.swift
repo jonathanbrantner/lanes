@@ -145,6 +145,63 @@ final class UpdateLogicTests: XCTestCase {
         XCTAssertTrue(UpdateLogic.shouldCheck(now: now, lastCheck: now + hour, enabled: true, panelOpen: false))
     }
 
+    // MARK: Off means no network
+
+    @MainActor private func makeScheduler(allowed: @escaping () -> Bool, count: Counter, delay: TimeInterval = 0.05) -> UpdateScheduler {
+        UpdateScheduler(firstDelay: delay, repeatEvery: 0.05, isAllowed: allowed, panelOpen: { false },
+                        lastCheck: { nil }, perform: { count.n += 1 })
+    }
+    final class Counter: @unchecked Sendable { var n = 0 }
+
+    @MainActor func testSchedulerNeverStartsARequestWhenOff() async throws {
+        let count = Counter()
+        let s = makeScheduler(allowed: { false }, count: count)
+        s.refresh()
+        XCTAssertFalse(s.isScheduled, "no timer may exist while off")
+        XCTAssertFalse(s.tick())
+        try await Task.sleep(nanoseconds: 400_000_000)   // several timer periods
+        XCTAssertEqual(count.n, 0)
+    }
+
+    @MainActor func testSwitchingOffRemovesTimersAndStopsRequests() async throws {
+        let count = Counter()
+        nonisolated(unsafe) var on = true
+        let s = makeScheduler(allowed: { on }, count: count)
+        s.refresh()
+        XCTAssertTrue(s.isScheduled)
+        on = false
+        s.refresh()
+        XCTAssertFalse(s.isScheduled)
+        try await Task.sleep(nanoseconds: 400_000_000)
+        XCTAssertEqual(count.n, 0)
+        on = true   // and it comes back when switched on again
+        s.refresh()
+        try await Task.sleep(nanoseconds: 400_000_000)
+        XCTAssertGreaterThan(count.n, 0)
+        s.stop()
+    }
+
+    @MainActor func testStaleTimerCannotFireAfterSwitchOff() async throws {
+        let count = Counter()
+        nonisolated(unsafe) var on = true
+        let s = makeScheduler(allowed: { on }, count: count, delay: 0.2)
+        s.refresh()
+        on = false   // setting flipped but refresh() not called yet: the timers still exist
+        try await Task.sleep(nanoseconds: 500_000_000)
+        XCTAssertEqual(count.n, 0)
+        XCTAssertFalse(s.isScheduled)
+    }
+
+    func testHardDisable() {
+        XCTAssertTrue(UpdateLogic.isHardDisabled(environment: ["LANES_DISABLE_UPDATES": "1"], infoValue: nil))
+        XCTAssertTrue(UpdateLogic.isHardDisabled(environment: ["LANES_DISABLE_UPDATES": "TRUE"], infoValue: nil))
+        XCTAssertTrue(UpdateLogic.isHardDisabled(environment: [:], infoValue: true))
+        XCTAssertTrue(UpdateLogic.isHardDisabled(environment: [:], infoValue: "yes"))
+        XCTAssertFalse(UpdateLogic.isHardDisabled(environment: ["LANES_DISABLE_UPDATES": "0"], infoValue: nil))
+        XCTAssertFalse(UpdateLogic.isHardDisabled(environment: [:], infoValue: false))
+        XCTAssertFalse(UpdateLogic.isHardDisabled(environment: [:], infoValue: nil))
+    }
+
     // MARK: Helper script (replace and roll back with fake apps)
 
     private func run(_ path: String, _ args: [String], env: [String: String] = [:]) throws -> Int32 {

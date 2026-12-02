@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SystemMonitorCore
 
 /// Built-in updater. It asks the public GitHub Releases API for the latest release (no account, no token,
@@ -24,9 +25,11 @@ final class Updater: ObservableObject {
     @Published private(set) var installError: String?
 
     private let lastCheckKey = "updateLastCheck"
-    private var timer: Timer?
+    private var scheduler: UpdateScheduler?
     private var settings: Settings?
-    private var panelOpen: () -> Bool = { false }
+    private var checkTask: Task<Void, Never>?
+    private var installTask: Task<PreparedUpdate, Error>?
+    private var observer: AnyCancellable?
 
     /// The version of this running app, nil for a bare `swift run` build (nothing to compare then).
     private let current: SemanticVersion? = {
@@ -34,39 +37,69 @@ final class Updater: ObservableObject {
     }()
     var currentVersionText: String { current?.description ?? "development build" }
 
+    /// True when this copy can never go online: LANES_DISABLE_UPDATES in the environment or LanesDisableUpdates in Info.plist.
+    let hardDisabled = UpdateLogic.isHardDisabled(
+        environment: ProcessInfo.processInfo.environment,
+        infoValue: Bundle.main.object(forInfoDictionaryKey: "LanesDisableUpdates"))
+
+    /// The one gate for every request. Off means no check, no download, no timer.
+    var networkAllowed: Bool { !hardDisabled && (settings?.checkForUpdates ?? false) }
+
     /// Check shortly after launch, then look again every 6 hours; a check only happens when 24 hours have passed
-    /// since the last good one, the setting is on and the panel is closed. The long tolerance lets macOS batch the wake-up.
+    /// since the last good one, the setting is on and the panel is closed. Switching the setting off removes the
+    /// timers and cancels a check or download that is running; switching it on schedules again.
     func start(settings: Settings, panelOpen: @escaping () -> Bool) {
         self.settings = settings
-        self.panelOpen = panelOpen
         var firstCheck = 60.0
         #if DEBUG
         if ProcessInfo.processInfo.environment["LANES_UPDATE_FEED"] != nil { firstCheck = 3 }   // test feed: no wait
         #endif
-        DispatchQueue.main.asyncAfter(deadline: .now() + firstCheck) { [weak self] in self?.tick() }
-        let t = Timer(timeInterval: 6 * 3600, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tick() }
+        let key = lastCheckKey
+        scheduler = UpdateScheduler(
+            firstDelay: firstCheck,
+            isAllowed: { [weak self] in self?.networkAllowed ?? false },
+            panelOpen: panelOpen,
+            lastCheck: { UserDefaults.standard.object(forKey: key) as? Date },
+            perform: { [weak self] in self?.startCheck(manual: false) })
+        settingChanged()
+        // @Published announces before the value changes, so look again on the next turn of the run loop.
+        observer = settings.$checkForUpdates.dropFirst().sink { [weak self] _ in
+            DispatchQueue.main.async { self?.settingChanged() }
         }
-        t.tolerance = 3600
-        RunLoop.main.add(t, forMode: .common)
-        timer = t
     }
 
-    private func tick() {
-        guard let settings else { return }
-        let last = UserDefaults.standard.object(forKey: lastCheckKey) as? Date
-        guard UpdateLogic.shouldCheck(now: Date(), lastCheck: last, enabled: settings.checkForUpdates, panelOpen: panelOpen()) else { return }
-        Task { await check(manual: false) }
+    private func settingChanged() {
+        if networkAllowed {
+            scheduler?.refresh()
+        } else {
+            scheduler?.stop()
+            checkTask?.cancel(); checkTask = nil
+            installTask?.cancel(); installTask = nil
+            state = .idle
+            installError = nil
+        }
+    }
+
+    /// The "Check now" button and the timers both come through here, so a switch-off can cancel either.
+    func startCheck(manual: Bool) {
+        guard networkAllowed, checkTask == nil else { return }
+        checkTask = Task { await check(manual: manual); checkTask = nil }
     }
 
     // MARK: Check
 
     /// `manual` (the "Check now" button) also reports "up to date" and failures; automatic checks stay silent.
     func check(manual: Bool) async {
+        guard networkAllowed else { return }
         if case .installing = state { return }
         guard let current else { return }
         if manual { state = .checking }
-        guard let data = try? await Net.data(UpdateLogic.latestReleaseURL) else {
+        let fetched = try? await Net.data(UpdateLogic.latestReleaseURL)
+        guard networkAllowed, !Task.isCancelled else {   // switched off while waiting: show nothing
+            if case .checking = state { state = .idle }
+            return
+        }
+        guard let data = fetched else {
             if manual { state = .failed("Could not check for updates.") }
             return
         }
@@ -90,11 +123,15 @@ final class Updater: ObservableObject {
     // MARK: Install
 
     func install() async {
-        guard case .available(let info) = state, let current else { return }
+        guard networkAllowed, case .available(let info) = state, let current else { return }
         installError = nil
         state = .installing("Downloading")
         do {
-            let helper = try await Task.detached { try await Self.prepare(info: info, current: current) }.value
+            let task = Task.detached { try await Self.prepare(info: info, current: current) }
+            installTask = task
+            let helper = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+            installTask = nil
+            guard networkAllowed else { state = .idle; return }
             state = .installing("Restarting")
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -107,9 +144,13 @@ final class Updater: ObservableObject {
             try p.run()
             NSApplication.shared.terminate(nil)
         } catch let e as UpdateError {
-            state = .available(info); installError = e.message
+            installTask = nil
+            state = networkAllowed ? .available(info) : .idle
+            installError = networkAllowed ? e.message : nil
         } catch {
-            state = .available(info); installError = "The update did not work. Nothing was changed."
+            installTask = nil
+            state = networkAllowed ? .available(info) : .idle
+            installError = networkAllowed ? "The update did not work. Nothing was changed." : nil
         }
     }
 
@@ -204,13 +245,17 @@ enum Net {
         c.httpShouldSetCookies = false
         c.timeoutIntervalForRequest = 20
         c.timeoutIntervalForResource = 120
-        c.httpAdditionalHeaders = ["User-Agent": UpdateLogic.userAgent, "Accept": "application/vnd.github+json, application/octet-stream"]
+        c.requestCachePolicy = .reloadIgnoringLocalCacheData
+        c.urlCredentialStorage = nil
+        c.httpAdditionalHeaders = ["User-Agent": UpdateLogic.userAgent, "Accept": "application/vnd.github+json, application/octet-stream",
+                                   "Accept-Language": "en"]   // fixed, so the Mac's language list is not sent
         return c.session()
     }()
 
     struct BadResponse: Error {}
 
     static func data(_ url: URL) async throws -> Data {
+        try Task.checkCancellation()
         #if DEBUG
         if let fake = feedFile(url) { return try Data(contentsOf: fake) }
         #endif
@@ -220,6 +265,7 @@ enum Net {
     }
 
     static func download(_ url: URL, to dest: URL) async throws {
+        try Task.checkCancellation()
         #if DEBUG
         if let fake = feedFile(url) { try FileManager.default.copyItem(at: fake, to: dest); return }
         #endif
