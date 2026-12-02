@@ -13,6 +13,7 @@ struct SettingsView: View {
     let back: () -> Void
 
     @State private var showMore = false
+    @State private var showUpdateDetails = false
     @State private var accuracy: [AccuracyLine]?
     @State private var accuracyFailed = false
     @State private var calibrationText = ""
@@ -131,8 +132,17 @@ struct SettingsView: View {
                         .toggleStyle(.checkbox).labelsHidden()
                         .disabled(updater.hardDisabled)
                 }
-                Text(updateDisclaimer).font(Theme.caption).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
+                Text(updateSummary).font(Theme.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !updater.hardDisabled {
+                    updateDetailsToggle
+                    if showUpdateDetails {
+                        Text(updateDisclaimer).font(Theme.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
+                    }
+                } else {
+                    Spacer().frame(height: 8)
+                }
                 Divider()
                 SettingsRow(title: "Version \(updater.currentVersionText)") {
                     updateStatus
@@ -165,9 +175,32 @@ struct SettingsView: View {
         }
     }
 
+    /// "What does this send?" opens the full text. Not remembered: it is a thing to read once.
+    private var updateDetailsToggle: some View {
+        Button { showUpdateDetails.toggle() } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.right").font(Theme.captionBold)
+                    .rotationEffect(.degrees(showUpdateDetails ? 90 : 0)).accessibilityHidden(true)
+                Text("What does this send?")
+                Spacer(minLength: 0)
+            }
+            .font(Theme.caption).foregroundStyle(.secondary)
+            .frame(minHeight: 24).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("What does this send?")
+        .accessibilityValue(showUpdateDetails ? "Expanded" : "Collapsed")
+    }
+
+    /// The one line that is always visible.
+    private var updateSummary: String {
+        if updater.hardDisabled { return "Updates are switched off in this copy of Lanes. It makes no outside connection at all." }
+        if !settings.checkForUpdates { return "Lanes is not connecting to anything." }
+        return "Lanes only contacts GitHub to look for new versions. Turn this off for no connection at all."
+    }
+
     /// What the update check does and does not do. Kept true by Updater.swift and the Net session in it.
     private var updateDisclaimer: String {
-        if updater.hardDisabled { return "Updates are switched off in this copy of Lanes. It makes no outside connection at all." }
         return """
             Lanes goes online only to ask GitHub if a newer version exists. The request says "Lanes-updater" and nothing else: \
             no identifiers, no usage data, nothing about you or your Mac, and no other server is contacted. \
@@ -177,7 +210,7 @@ struct SettingsView: View {
 
     private var updateResult: String? {
         switch updater.state {
-        case _ where !settings.checkForUpdates || updater.hardDisabled: "Update checks are off, so Lanes is not connecting to anything."
+        case _ where !settings.checkForUpdates || updater.hardDisabled: nil
         case .upToDate: "Lanes is up to date."
         case .available(let info): "Version \(info.version.description) is available. Install it from the panel."
         case .failed(let message): message
