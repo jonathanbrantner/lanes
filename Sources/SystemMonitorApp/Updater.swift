@@ -39,7 +39,11 @@ final class Updater: ObservableObject {
     func start(settings: Settings, panelOpen: @escaping () -> Bool) {
         self.settings = settings
         self.panelOpen = panelOpen
-        DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in self?.tick() }
+        var firstCheck = 60.0
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["LANES_UPDATE_FEED"] != nil { firstCheck = 3 }   // test feed: no wait
+        #endif
+        DispatchQueue.main.asyncAfter(deadline: .now() + firstCheck) { [weak self] in self?.tick() }
         let t = Timer(timeInterval: 6 * 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
@@ -73,6 +77,9 @@ final class Updater: ObservableObject {
         }
         if UpdateLogic.isNewer(info.version, than: current) {
             state = .available(info)
+            #if DEBUG
+            if ProcessInfo.processInfo.environment["LANES_UPDATE_AUTOINSTALL"] != nil { await install() }   // test only
+            #endif
         } else if manual {
             state = .upToDate
         } else if case .available = state {

@@ -71,6 +71,22 @@ scripts/install.sh
 This builds a release binary, wraps it in `Lanes.app` with a generated icon, signs it for
 your Mac and copies it to `/Applications`. Then open Lanes like any other app.
 
+## Updates
+
+Lanes looks for a newer release on GitHub shortly after launch and then about once a day, only
+while its panel is closed. If there is one, the panel shows "Update available" with **Install**
+and **Release notes**. The check is one request to the public GitHub API with the User-Agent
+`Lanes-updater`: no account, no token, nothing about you or your Mac. Turn it off in Settings
+under "Check for updates automatically".
+
+Install downloads the release zip over HTTPS and checks its SHA-256 (published with the release),
+the code signature (`codesign --verify --deep --strict`), the bundle identifier and the Team ID
+against the running app. Only then does a small helper script wait for Lanes to quit, replace
+`Lanes.app` and open it again. If anything fails, the old copy stays. A copy built from source
+signs with your own certificate, so it will not install the public release: update it with
+`git pull` and `scripts/install.sh`. The public releases are signed ad hoc, so for them the check
+proves the download is intact and unchanged, not who made it. Keep an eye on the release page.
+
 ## Requirements
 
 - macOS only, on an Apple Silicon Mac (M1 or later), macOS 14 or newer. No Intel Macs.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Updates: Lanes checks GitHub Releases once a day (and shortly after launch) for a newer version, only when the panel is closed. When there is one, the panel shows "Update available: vX.Y.Z" with Install and Release notes. Install downloads the release zip, checks its SHA-256 and code signature, replaces Lanes.app and reopens it. Turn the check off in Settings under "Check for updates automatically". The only request is to the public GitHub API with the User-Agent "Lanes-updater": no account, token or identifying data.
+- Releases: scripts/release.sh now also writes Lanes-<version>.zip.sha256. Upload it with the zip, because the updater refuses a release without a checksum.
 - Menu bar: VoiceOver now reads the icon as words, for example "Lanes, CPU 23 percent, Memory 14.2 GB".
 - Spacing and corners: one padding (10) and one card corner radius (10) everywhere, with 6 for boxes and 4 for charts, kept in a new Theme.swift.
 - Text: group titles (Display, General, Busiest apps, Most memory, power groups) are sentence case instead of all caps. The smallest text is now 11 pt (was 9 to 10 pt), and faint tertiary text is secondary.
