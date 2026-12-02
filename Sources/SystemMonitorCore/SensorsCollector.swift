@@ -15,6 +15,10 @@ public struct SensorReading: Equatable {
         self.value = value
     }
 
+    /// Real temperature sensors belong on the Temperatures page; everything else (fans, W, V, A) is
+    /// a power-side reading and goes to the Power page.
+    public var isTemperature: Bool { kind == .temperature }
+
     public var unit: String {
         switch kind {
         case .temperature: "°C"
@@ -94,18 +98,23 @@ public final class SensorsCollector {
         }
     }
 
+    /// Finds the keys that hold a plausible number (the slow part, about 2000 SMC reads). Safe to call
+    /// early and repeatedly: it only does the work once, so the first page open has nothing left to scan.
+    public func warmUp() {
+        guard keys == nil, lanes_smc_open() == 1 else { return }
+        keys = SMCKeys.all().compactMap { key in
+            guard let kind = Self.kind(forKey: key) else { return nil }
+            var v = 0.0
+            var type = [CChar](repeating: 0, count: 5)
+            guard lanes_smc_read_number(key, &v, &type) == 1, Self.isPlausible(v, kind: kind) else { return nil }
+            return (key, kind)
+        }
+    }
+
     public func read() -> [SensorReading] {
         var out: [SensorReading] = []
         guard lanes_smc_open() == 1 else { return hidReadings() }
-        if keys == nil {
-            keys = SMCKeys.all().compactMap { key in
-                guard let kind = Self.kind(forKey: key) else { return nil }
-                var v = 0.0
-                var type = [CChar](repeating: 0, count: 5)
-                guard lanes_smc_read_number(key, &v, &type) == 1, Self.isPlausible(v, kind: kind) else { return nil }
-                return (key, kind)
-            }
-        }
+        warmUp()
         for (key, kind) in keys ?? [] {
             var v = 0.0
             var type = [CChar](repeating: 0, count: 5)
@@ -124,6 +133,22 @@ public final class SensorsCollector {
             }
             guard Self.isPlausible(sensors[i].celsius, kind: .temperature) else { return nil }
             return SensorReading(kind: .temperature, name: Self.friendlyName(forHID: name), value: sensors[i].celsius)
+        }
+    }
+
+    /// The readings that belong on the Temperatures page: temperatures only.
+    public static func temperatureReadings(_ readings: [SensorReading]) -> [SensorReading] {
+        readings.filter(\.isTemperature)
+    }
+
+    /// The readings that belong on the Power page, grouped by what they measure and in a fixed order
+    /// (power, voltage, current, fans). Empty groups are left out.
+    public static func powerGroups(_ readings: [SensorReading]) -> [(title: String, readings: [SensorReading])] {
+        let order: [(SensorReading.Kind, String)] = [(.power, "Power (W)"), (.voltage, "Voltage (V)"),
+                                                      (.current, "Current (A)"), (.fan, "Fans (rpm)")]
+        return order.compactMap { kind, title in
+            let group = readings.filter { $0.kind == kind }
+            return group.isEmpty ? nil : (title, group)
         }
     }
 

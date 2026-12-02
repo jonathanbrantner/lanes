@@ -308,6 +308,12 @@ final class CollectorTests: XCTestCase {
         XCTAssertEqual(SensorsCollector.kind(forKey: "F0Ac"), .fan)
         XCTAssertNil(SensorsCollector.kind(forKey: "FNum"))
         XCTAssertNil(SensorsCollector.kind(forKey: "MSLD"))
+        let mixed = [SensorReading(kind: .temperature, name: "T", value: 40), SensorReading(kind: .fan, name: "F", value: 1000),
+                     SensorReading(kind: .current, name: "I", value: 1), SensorReading(kind: .power, name: "P", value: 2),
+                     SensorReading(kind: .voltage, name: "V", value: 3)]
+        XCTAssertEqual(SensorsCollector.temperatureReadings(mixed).map(\.name), ["T"])
+        XCTAssertEqual(SensorsCollector.powerGroups(mixed).map(\.title), ["Power (W)", "Voltage (V)", "Current (A)", "Fans (rpm)"])
+        XCTAssertEqual(SensorsCollector.powerGroups(mixed).flatMap(\.readings).count, 4)
         XCTAssertEqual(SensorsCollector.friendlyName(forHID: "NAND CH0"), "SSD (NAND)")
         XCTAssertEqual(SensorsCollector.friendlyName(forHID: "PMU tdie4"), "Chip die 4")
         XCTAssertEqual(SensorsCollector.friendlyName(forHID: "PMU2 tdev3"), "Chip 2 device 3")

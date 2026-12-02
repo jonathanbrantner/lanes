@@ -32,7 +32,7 @@ struct Tile: View {
 
     var body: some View {
         if let action {
-            Button(action: action) { content }.buttonStyle(.plain)
+            Button(action: action) { content }.buttonStyle(CardButtonStyle(radius: Theme.cardRadius))
         } else {
             content
         }
@@ -45,10 +45,10 @@ struct Tile: View {
                 Text(data.name).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 2)
                 if let corner = data.corner {
-                    Text(corner).font(.system(size: 10, design: .monospaced)).foregroundStyle(data.cornerColor).lineLimit(1).fixedSize()
+                    Text(corner).font(Theme.captionMono).foregroundStyle(data.cornerColor).lineLimit(1).fixedSize()
                 }
                 if action != nil {
-                    Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary)
                 }
             }
             Text(data.big).font(.system(size: 20, weight: .semibold)).monospacedDigit()
@@ -67,11 +67,11 @@ struct Tile: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 6) {
                         speeds
-                        if let footnote = data.footnote { Spacer(minLength: 2); Text(footnote).foregroundStyle(.tertiary) }
+                        if let footnote = data.footnote { Spacer(minLength: 2); Text(footnote).foregroundStyle(.secondary) }
                     }
                     speeds
                 }
-                .font(.system(size: 10, weight: .medium)).lineLimit(1)
+                .font(.system(size: 11, weight: .medium)).lineLimit(1)
             } else if !data.lines.isEmpty {
                 VStack(spacing: 1) {
                     ForEach(data.lines.indices.prefix(4), id: \.self) { i in
@@ -82,16 +82,16 @@ struct Tile: View {
                         }
                     }
                 }
-                .font(.system(size: 10)).foregroundStyle(.secondary)
+                .font(Theme.caption).foregroundStyle(.secondary)
             } else {
-                Text(data.small).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+                Text(data.small).font(Theme.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             if data.history.count < 2, let fraction = data.fraction {
                 // Items without a history (Batteries) show how full they are.
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.12))
-                        RoundedRectangle(cornerRadius: 4).fill(fraction <= 0.2 ? Color.red : Color.green)
+                        RoundedRectangle(cornerRadius: Theme.innerRadius).fill(Color.primary.opacity(0.12))
+                        RoundedRectangle(cornerRadius: Theme.innerRadius).fill(fraction <= 0.2 ? Color.red : Color.green)
                             .frame(width: max(4, geo.size.width * CGFloat(min(max(fraction, 0), 1))))
                     }
                 }
@@ -100,10 +100,10 @@ struct Tile: View {
                 HistoryChart(values: data.history, color: data.color).frame(height: 28)
             }
         }
-        .padding(10)
+        .padding(Theme.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
-        .contentShape(RoundedRectangle(cornerRadius: 10))
+        .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+        .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
     }
 }
 
@@ -113,7 +113,7 @@ struct ListRow: View {
     var action: (() -> Void)?
 
     var body: some View {
-        if let action { Button(action: action) { content }.buttonStyle(.plain) } else { content }
+        if let action { Button(action: action) { content }.buttonStyle(CardButtonStyle(radius: Theme.cardRadius)) } else { content }
     }
 
     private var content: some View {
@@ -122,26 +122,26 @@ struct ListRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(data.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                 if let rates = data.rates {
-                    Text("↓ \(rates.read)  ↑ \(rates.write)").font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+                    Text("↓ \(rates.read)  ↑ \(rates.write)").font(Theme.caption).foregroundStyle(.secondary).lineLimit(1)
                 } else if !data.small.isEmpty {
-                    Text(data.small).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(data.small).font(Theme.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 6)
             if let corner = data.corner, corner.contains("°") {
-                Text(corner).font(.system(size: 10, design: .monospaced)).foregroundStyle(data.cornerColor)
+                Text(corner).font(Theme.captionMono).foregroundStyle(data.cornerColor)
             }
             Text(data.big).font(.system(size: 14, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
             if action != nil {
-                Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(.tertiary)
+                Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary)
             } else {
                 Color.clear.frame(width: 8)
             }
         }
-        .padding(.horizontal, 10).padding(.vertical, 8)
+        .padding(.horizontal, Theme.cardPadding).padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
-        .contentShape(RoundedRectangle(cornerRadius: 10))
+        .background(Theme.cardFill, in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+        .contentShape(RoundedRectangle(cornerRadius: Theme.cardRadius))
     }
 }
 
@@ -157,13 +157,36 @@ struct MiniBox: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 2) {
-                Text(title).font(.system(size: 9, design: .monospaced)).foregroundStyle(.secondary).lineLimit(1)
+                Text(title).font(Theme.captionMono).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 2)
-                Text(value).font(.system(size: 10, weight: .semibold, design: .monospaced)).lineLimit(1)
+                Text(value).font(.system(size: 11, weight: .semibold, design: .monospaced)).lineLimit(1)
             }
             HistoryChart(values: history, color: color, scrub: scrub).frame(height: 22)
         }
         .padding(6)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: Theme.boxRadius))
+    }
+}
+
+/// Hover, pressed and keyboard focus feedback for tiles and rows that open a page.
+struct CardButtonStyle: ButtonStyle {
+    let radius: CGFloat
+    @State private var hovering = false
+    @Environment(\.isFocused) private var focused
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .overlay {
+                RoundedRectangle(cornerRadius: radius)
+                    .fill(Color.primary.opacity(configuration.isPressed ? 0.10 : (hovering ? 0.06 : 0)))
+                    .allowsHitTesting(false)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: radius)
+                    .strokeBorder(Color.accentColor, lineWidth: 2)
+                    .opacity(focused ? 1 : 0)
+                    .allowsHitTesting(false)
+            }
+            .onHover { hovering = $0 }
     }
 }

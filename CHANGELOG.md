@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+## 2.1.0 (2026-12-01): simpler settings, updater, accessibility
+
+- Settings: all settings live in one Settings page with three short tabs: Items (what to show, plus Temperatures, Panel and Menu bar), General (Update every, Start at login and the Updates block) and Help. Every setting is still there. The old "Chip and definitions" page is the Help tab.
+- Settings: the updates block folds into one row ("Updates, on, v2.0.0" with its switch) inside General and opens to the short note, "What does this send?" and Version with Check now.
+- Settings: Help is short. Chip is one row, Memory accuracy is one row with Check now (the Activity Monitor field opens from "Calibrate to Activity Monitor"), and the definitions are one flat list in Memory, Temperatures and Other, each with a short line and the longer text as a hover tooltip.
+- Settings: Help ends with the version, the license, "Lanes on GitHub" and "Report a problem". A link only opens when you click it, and it opens your browser; Lanes itself makes no request, so turning updates off still means no outside connection.
+- Panel: the width follows the screen (300 to 380 pt) and the height is limited to the visible screen, scrolling when the content is taller.
+- Settings: the updates block is lighter. One short line says Lanes only contacts GitHub to look for new versions, and "What does this send?" opens the full privacy text on demand. The switch and the version with Check now sit closer together, and the extra "checks are off" line is gone because the short line and "Off" already say it.
+- Updates: turning off "Check for updates automatically" now means no outside connection at all. The timers are removed, there is no check at launch, a check or download in progress is cancelled, and Check now and Install are unavailable. Settings shows a short plain note about what the check contacts and sends. The request also sends a fixed language header so the Mac's language list is not sent.
+- Updates: a copy built with `LANES_NO_UPDATES=1 scripts/make-app.sh`, or started with `LANES_DISABLE_UPDATES=1`, can never go online. Documented in the README.
+- Updates: Lanes checks GitHub Releases once a day (and shortly after launch) for a newer version, only when the panel is closed. When there is one, the panel shows "Update available: vX.Y.Z" with Install and Release notes. Install downloads the release zip, checks its SHA-256 and code signature, replaces Lanes.app and reopens it. Turn the check off in Settings under "Check for updates automatically". The only request is to the public GitHub API with the User-Agent "Lanes-updater": no account, token or identifying data.
+- Releases: scripts/release.sh now also writes Lanes-<version>.zip.sha256. Upload it with the zip, because the updater refuses a release without a checksum.
+- Menu bar: VoiceOver now reads the icon as words, for example "Lanes, CPU 23 percent, Memory 14.2 GB".
+- Spacing and corners: one padding (10) and one card corner radius (10) everywhere, with 6 for boxes and 4 for charts, kept in a new Theme.swift.
+- Text: group titles (Display, General, Busiest apps, Most memory, power groups) are sentence case instead of all caps. The smallest text is now 11 pt (was 9 to 10 pt), and faint tertiary text is secondary.
+- Settings: warnings use normal text with a colored icon instead of orange text. The "Open" button says "Open Input Monitoring settings". A Start at login failure shows a plain sentence with a next step.
+- Settings: the icon on/off buttons are 28 by 24 pt, with a light accent fill and a thin edge when on and a faint hairline when off, so state is not color only.
+- Settings: every switch and segmented control now has a name for VoiceOver.
+- Memory pressure and low battery (20% or less) now show a "!" in the menu bar and a text label on the tile ("Low" on Batteries), not only a color.
+- Tiles and rows that open a page now show hover and pressed feedback.
+- The Temperatures list now shows only temperature sensors. Fans (rpm), power (W), voltage (V) and current (A) readings moved to the Power page, under "Show all power readings", grouped by unit.
+- CPU, GPU, Temperatures and Power pages show their sensors right away. Before, the GPU sensors and the sensor lists waited a full second after opening, and the first open also scanned about 2000 SMC keys (about 110 ms). Sensor discovery now runs once in the background at launch.
+
 ## 2.0.0 (2026-11-15): new interface
 
 Version 2.0 redesigns the panel and adds temperatures, per-core details and a simpler Settings screen.

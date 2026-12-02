@@ -259,13 +259,16 @@ private final class Sampler {
             // Opening a detail view: take the baseline now and show real numbers after 1 s,
             // instead of "Waiting for data" for a whole update interval.
             if coresOpened { self.cpu.resetPerCore(); _ = self.cpu.perCoreUsage() }
-            if coresOpened || gpuOpened || processesOpened || sensorsOpened {
+            if chip != self.chip { self.chip = chip; self.thermal = nil; self.state.thermal = nil }
+            if !self.warmedUp { self.warmedUp = true; self.warmUp() }
+            if gpuOpened || sensorsOpened { self.refreshDetail(deltas: false) }   // needs no baseline: show it now
+            if coresOpened || processesOpened {
+                // These need one interval of load to compare with, so they follow after 1 s.
                 self.detailRefresh?.cancel()   // pages opened quickly one after another: keep only the last
-                let work = DispatchWorkItem { [weak self] in self?.refreshDetail() }
+                let work = DispatchWorkItem { [weak self] in self?.refreshDetail(deltas: true) }
                 self.detailRefresh = work
                 self.queue.asyncAfter(deadline: .now() + 1, execute: work)
             }
-            if chip != self.chip { self.chip = chip; self.thermal = nil; self.state.thermal = nil }
             let restart = interval != self.interval || self.timer == nil
             self.interval = interval
             if restart { self.startTimer() }
@@ -438,10 +441,22 @@ private final class Sampler {
         state.gpuMemoryHistory = []
     }
 
-    /// Light refresh used right after a detail view opens: cores, GPU detail and the thermal groups.
-    private func refreshDetail() {
-        sampleCores()
-        sampleProcesses()
+    private var warmedUp = false
+
+    /// Once, in the background right after launch: build the thermal collector and scan the SMC key
+    /// list, so opening a page finds both ready instead of doing about 50 ms of discovery then.
+    private func warmUp() {
+        if thermal == nil { thermal = ThermalCollector(chip: chip) }
+        sensorsCollector.warmUp()
+    }
+
+    /// Light refresh used right after a detail view opens: the GPU detail, thermal groups and sensors
+    /// at once; cores and busiest apps only with `deltas` (they need an earlier sample to compare with).
+    private func refreshDetail(deltas: Bool) {
+        if deltas {
+            sampleCores()
+            sampleProcesses()
+        }
         sampleSensors()
         state.gpuDetail = (gpuDetail && shown.contains(.gpu)) ? gpu.details() : nil
         state.thermal = nil   // forces a thermal read now, so the new groups appear with the cores

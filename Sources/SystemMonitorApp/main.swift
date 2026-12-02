@@ -51,6 +51,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             .sink { [weak self] _ in self?.updateIcon() }
             .store(in: &cancellables)
 
+        Updater.shared.start(settings: monitor.settings, panelOpen: { [weak self] in self?.popover.isShown ?? false })
+
         // Testing aid: LANES_OPEN=main|cpu|memory opens the panel on that page at launch, so its CPU
         // cost can be measured without clicking.
         if let page = ProcessInfo.processInfo.environment["LANES_OPEN"] {
@@ -69,8 +71,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func updateIcon() {
         guard let button = statusItem?.button else { return }
-        let image = IconRenderer.image(cells: monitor.iconCells())
+        let cells = monitor.iconCells()
+        let image = IconRenderer.image(cells: cells)
         if button.image !== image { button.image = image }
+        // The icon is a picture, so VoiceOver needs the numbers as words.
+        let spoken = cells.isEmpty ? "Lanes" : "Lanes, " + cells.map(\.spoken).filter { !$0.isEmpty }.joined(separator: ", ")
+        if button.accessibilityLabel() != spoken { button.setAccessibilityLabel(spoken) }
     }
 
     @objc private func togglePopover(_ sender: Any?) {
@@ -78,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if popover.isShown {
             popover.performClose(sender)
         } else {
-            let host = NSHostingController(rootView: PanelView(monitor: monitor))
+            let host = NSHostingController(rootView: PanelView(monitor: monitor, metrics: .forScreen(button.window?.screen)))
             host.sizingOptions = [.preferredContentSize]   // popover follows the content's size
             popover.contentViewController = host
             NSApplication.shared.activate(ignoringOtherApps: true)

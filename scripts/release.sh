@@ -12,5 +12,7 @@ ZIP="build/Lanes-${VERSION}.zip"
 rm -f "$ZIP"
 # ditto keeps the bundle structure and signature intact, unlike plain zip.
 ditto -c -k --keepParent build/Lanes.app "$ZIP"
-echo "Made $ZIP"
-echo "To publish: gh release create v${VERSION} \"$ZIP\" --title \"Lanes ${VERSION}\" --notes-file CHANGELOG.md"
+# The built-in updater only installs a release that comes with a SHA-256 for its zip.
+( cd build && shasum -a 256 "$(basename "$ZIP")" > "$(basename "$ZIP").sha256" )
+echo "Made $ZIP and $ZIP.sha256"
+echo "To publish (upload BOTH files, the updater needs the checksum): gh release create v${VERSION} \"$ZIP\" \"$ZIP.sha256\" --title \"Lanes ${VERSION}\" --notes-file CHANGELOG.md"

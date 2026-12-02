@@ -44,7 +44,7 @@ separate read and write speeds, and stays out of the way.
 - Settings for what shows in the menu bar and in the panel, the update interval
   (1, 2 or 5 seconds), and start at login.
 - Light: one low-priority sampler thread, one kernel call per reading, nothing drawn while
-  the panel is closed. No helper tool, no admin rights, no network.
+  the panel is closed. No helper tool, no admin rights. The only network use is the optional update check (see Updates), which you can switch off.
 
 ## Install
 
@@ -70,6 +70,44 @@ scripts/install.sh
 
 This builds a release binary, wraps it in `Lanes.app` with a generated icon, signs it for
 your Mac and copies it to `/Applications`. Then open Lanes like any other app.
+
+## Updates
+
+Lanes looks for a newer release on GitHub shortly after launch and then about once a day, only
+while its panel is closed. If there is one, the panel shows "Update available" with **Install**
+and **Release notes**.
+
+In Settings the short version is "Lanes only contacts GitHub to look for new versions. Turn this off
+for no connection at all." Press "What does this send?" there for the full text, which says the same
+as the list below.
+
+What you should know about that check:
+
+- Lanes goes online only to ask GitHub if a newer version exists. It contacts GitHub's release
+  address and nothing else. (Installing downloads the zip from GitHub too.)
+- The request says "Lanes-updater" as its name and nothing else: no account, no token, no cookies,
+  no identifiers, no usage data, nothing about you or your Mac. GitHub sees the normal network
+  address any website sees. Lanes sends no information to any other server or anywhere else.
+- Nothing is installed until you press **Install**.
+- Turn it off in Settings, on the Updates tab (the switch in its header) and Lanes makes no outside
+  connection at all: no timer, no check at launch, and a check or download that is running is
+  cancelled.
+
+Settings > Help also has "Lanes on GitHub" and "Report a problem" links. They do nothing until you
+click one, and then your browser opens the page. Lanes itself makes no request for them, so they do
+not change the rule above: with the switch off, Lanes makes no outside connection.
+
+To make sure a copy can never go online, build it with `LANES_NO_UPDATES=1 scripts/make-app.sh`
+(it adds the Info.plist key `LanesDisableUpdates`), or start Lanes with the environment variable
+`LANES_DISABLE_UPDATES=1`. Settings then shows updates as switched off and cannot turn them on.
+
+Install downloads the release zip over HTTPS and checks its SHA-256 (published with the release),
+the code signature (`codesign --verify --deep --strict`), the bundle identifier and the Team ID
+against the running app. Only then does a small helper script wait for Lanes to quit, replace
+`Lanes.app` and open it again. If anything fails, the old copy stays. A copy built from source
+signs with your own certificate, so it will not install the public release: update it with
+`git pull` and `scripts/install.sh`. The public releases are signed ad hoc, so for them the check
+proves the download is intact and unchanged, not who made it. Keep an eye on the release page.
 
 ## Requirements
 
