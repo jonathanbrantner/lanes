@@ -41,23 +41,23 @@ speeds.
 3. Right-click `Lanes.app`, choose **Open**, then **Open** again.
 
 The download is not notarized (that needs a paid Apple developer account), so macOS warns you the
-first time. Some Macs go further and block it as malware. If that happens to you, build from
-source below. Nothing in Lanes is hidden: the code is all in this repository.
+first time. Some Macs go further and block it as malware. If that happens to you, install the
+one-line way below. Nothing in Lanes is hidden: the code is all in this repository.
 
 Lanes has no Dock icon. Quit it from its panel.
 
-### Build from source
+### Build it yourself (one line)
 
-Needs Xcode 15 or newer.
+Paste this into Terminal. It downloads the code, builds Lanes on your Mac, installs it to
+`/Applications`, opens it and deletes the temporary files:
 
 ```sh
-git clone https://github.com/jonathanbrantner/lanes.git
-cd lanes
-scripts/install.sh
+d=$(mktemp -d) && git clone --depth 1 https://github.com/jonathanbrantner/lanes.git "$d" && "$d/scripts/install.sh"; rm -rf "$d"
 ```
 
-This builds Lanes, signs it for your Mac and copies it to `/Applications`. A copy built on your
-own Mac is never blocked.
+A copy built on your own Mac is never blocked by macOS. If Apple's developer tools are missing,
+macOS offers to install them (free, a few minutes); run the line again afterwards. Run it again
+any time to update.
 
 ## Updates
 
@@ -68,7 +68,7 @@ Then Lanes downloads the zip, checks its SHA-256 and code signature, and swaps i
 fails, the old copy stays.
 
 Public releases are signed ad hoc, so these checks prove the download is intact, not who made it.
-Copies built from source update with `git pull` and `scripts/install.sh`. To make a build that can
+Copies you built yourself update by running the one-line install again. To make a build that can
 never go online, use `LANES_NO_UPDATES=1 scripts/make-app.sh`, or start Lanes with `LANES_DISABLE_UPDATES=1`.
 
 ## Requirements

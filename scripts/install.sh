@@ -5,6 +5,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Building needs Apple's Swift tools (free: Xcode, or just the Command Line Tools).
+if ! command -v swift >/dev/null 2>&1 || ! xcode-select -p >/dev/null 2>&1; then
+    echo "Lanes needs Apple's developer tools to build. A window will ask to install them."
+    echo "When that finishes, run this command again."
+    xcode-select --install 2>/dev/null || true
+    exit 1
+fi
+
 scripts/make-app.sh
 
 DEST="/Applications"
@@ -20,4 +28,5 @@ cp -R build/Lanes.app "$DEST/Lanes.app"
 # Remove the build copy so Spotlight and Launchpad show only one Lanes.
 rm -rf build/Lanes.app
 echo "Installed $DEST/Lanes.app"
-echo "Open it from Finder or Launchpad. It lives in the menu bar (no Dock icon)."
+open "$DEST/Lanes.app"
+echo "Lanes is running. It lives in the menu bar (no Dock icon)."
