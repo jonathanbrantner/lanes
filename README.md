@@ -59,6 +59,26 @@ A copy built on your own Mac is never blocked by macOS. If Apple's developer too
 macOS offers to install them (free, a few minutes); run the line again afterwards. Run it again
 any time to update.
 
+## Troubleshooting
+
+**"The application cannot be opened for an unexpected reason" (Launch failed, error 163).** The
+build succeeded but macOS refuses to start the app signed with your Apple Development certificate.
+Build it with an ad hoc signature instead:
+
+```sh
+d=$(mktemp -d) && git clone --depth 1 https://github.com/jonathanbrantner/lanes.git "$d" && LANES_SIGN_IDENTITY=- "$d/scripts/install.sh"; rm -rf "$d"
+```
+
+The only cost is that macOS forgets the permissions you granted (Bluetooth, Input Monitoring) after
+each rebuild, so you grant them again.
+
+**"Lanes would like to receive keystrokes from any application."** This is Input Monitoring. Lanes
+asks for it only to read the battery of Logitech mice and keyboards that use a Logitech USB receiver
+(Unifying or Bolt). Reading the receiver counts as Input Monitoring to macOS. Lanes does not record
+or send keystrokes. If you have no Logitech receiver, or do not want that readout, click **Deny**;
+everything else keeps working. To allow it later, turn Lanes on in System Settings, Privacy &
+Security, Input Monitoring.
+
 ## Updates
 
 Update checks are off by default, so a new install makes no network connection. If you turn them on

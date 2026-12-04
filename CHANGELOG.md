@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- README: new Troubleshooting section for the "Launch failed, error 163" install error (build with `LANES_SIGN_IDENTITY=-`) and for the Input Monitoring prompt (why Lanes asks, and that Deny is safe).
+
 ## 2.1.1 (2026-12-01): update checks are off until you turn them on
 
 - A new install makes no outside connection at all. Turn on "Check for updates automatically" in Settings, General, if you want Lanes to look for new versions. Anyone who already chose a setting keeps it.
