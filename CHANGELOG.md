@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- M1 Macs show CPU and GPU temperatures again. macOS 27 no longer has the SMC keys Lanes read on M1, so the readings now come from the chip's IOHID sensors (Performance and Efficiency cores, GPU). Checked on an M1 MacBook Air.
+- Temperatures survive sensor renames. Apple renames temperature sensors between chips and macOS updates (M1 on macOS 27 lost the SMC keys Lanes read, so CPU and GPU showed nothing). Each reading now tries, in order: the chip's known SMC keys, the M1 family's IOHID cluster sensors, every SMC key of the right kind, and for the CPU the chip die sensors every Apple Silicon Mac has. Checked on an M1 MacBook Air (macOS 27.0) and an M6 Mac mini (macOS 27.2) with every chip table, including the wrong ones.
 
 ## 2.1.1 (2026-12-01): update checks are off until you turn them on
 

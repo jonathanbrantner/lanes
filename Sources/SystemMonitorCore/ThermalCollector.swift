@@ -98,13 +98,22 @@ public enum HIDTemps {
     /// Pure and testable: sorts IOHID sensors into CPU (Performance and Efficiency clusters) and GPU.
     /// M1 Macs on newer macOS expose their CPU and GPU temperatures only here: "pACC MTR" are the
     /// Performance cores, "eACC MTR" the Efficiency cores, "GPU MTR" the GPU. Each group is in name order.
-    public static func groups(_ sensors: [(name: String, celsius: Double)])
-        -> (performance: [Double], efficiency: [Double], gpu: [Double]) {
+    public struct Groups: Equatable {
+        public var performance: [Double] = []
+        public var efficiency: [Double] = []
+        public var gpu: [Double] = []
+        /// Chip die sensors ("PMU tdie1", "PMU2 tdie3"), present on every Apple Silicon Mac.
+        public var die: [Double] = []
+    }
+
+    public static func groups(_ sensors: [(name: String, celsius: Double)]) -> Groups {
         func pick(_ prefix: String) -> [Double] {
             sensors.filter { $0.name.hasPrefix(prefix) && $0.celsius > 5 && $0.celsius < 130 }
                 .sorted { $0.name < $1.name }.map(\.celsius)
         }
-        return (pick("pACC MTR"), pick("eACC MTR"), pick("GPU MTR"))
+        let die = sensors.filter { $0.name.hasPrefix("PMU") && $0.name.contains("tdie")
+            && $0.celsius > 5 && $0.celsius < 130 }.sorted { $0.name < $1.name }.map(\.celsius)
+        return Groups(performance: pick("pACC MTR"), efficiency: pick("eACC MTR"), gpu: pick("GPU MTR"), die: die)
     }
 }
 
@@ -227,34 +236,46 @@ public final class ThermalCollector {
     /// macOS 27 dropped the SMC keys Stats lists). Then those readings come from IOHID instead.
     private var hidCPU = false
     private var hidGPU = false
+    /// Last resort for the CPU: the chip die sensors. A whole-chip temperature, close to the CPU's.
+    private var hidDie = false
+
+    /// Pure and testable: the SMC keys that can hold CPU (Tp, Te), GPU (Tg) and memory (Tm) temperatures.
+    static func scanKeys(_ all: [String]) -> (cpu: [String], gpu: [String], ram: [String]) {
+        (all.filter { $0.count == 4 && ($0.hasPrefix("Tp") || $0.hasPrefix("Te")) },
+         all.filter { $0.count == 4 && $0.hasPrefix("Tg") },
+         all.filter { $0.count == 4 && $0.hasPrefix("Tm") })
+    }
 
     public init(chip: ChipFamily) {
         self.chip = chip
         smcOK = lanes_smc_open() == 1
-        defer {
-            if cpuKeys.isEmpty || gpuKeys.isEmpty {
-                let g = HIDTemps.groups(HIDTemps.read())
-                hidCPU = cpuKeys.isEmpty && !(g.performance.isEmpty && g.efficiency.isEmpty)
-                hidGPU = gpuKeys.isEmpty && !g.gpu.isEmpty
-            }
-        }
-        guard smcOK else { return }
 
-        if chip == .other {
-            // Unknown chip: walk the SMC key list once and keep every working Tp/Te (CPU), Tg (GPU), Tm (memory) key.
-            for key in SMCKeys.all() {
-                if key.hasPrefix("Tp") || key.hasPrefix("Te") { cpuKeys.append(key) }
-                else if key.hasPrefix("Tg") { gpuKeys.append(key) }
-                else if key.hasPrefix("Tm") { ramKeys.append(key) }
-            }
-        } else {
-            (cpuKeys, gpuKeys, ramKeys) = chip.keys
+        // Each reading tries its sources in order and keeps the first that has sensors on this Mac.
+        // Apple renames sensors between chips and between macOS updates (M1 on macOS 27 lost its
+        // SMC keys), so a missing source falls through to the next one:
+        //   1. the chip's SMC key table (verified names, gives the per-class rows too)
+        //   2. IOHID cluster sensors ("pACC/eACC/GPU MTR", M1 family)
+        //   3. every SMC key with the right prefix (Tp/Te CPU, Tg GPU, Tm memory)
+        //   4. CPU only: the IOHID chip die sensors ("PMU tdie"), which every Apple Silicon Mac has
+        if smcOK {
+            if chip != .other { (cpuKeys, gpuKeys, ramKeys) = chip.keys }
+            cpuKeys = cpuKeys.filter(Self.reads)
+            gpuKeys = gpuKeys.filter(Self.reads)
+            ramKeys = ramKeys.filter(Self.reads)
+            clusterKeys = chip.clusterKeys.mapValues { $0.filter(Self.reads) }.filter { !$0.value.isEmpty }
         }
-        // Keep only keys that really read as a temperature on this Mac (a wrong chip choice leaves none).
-        cpuKeys = cpuKeys.filter(Self.reads)
-        gpuKeys = gpuKeys.filter(Self.reads)
-        ramKeys = ramKeys.filter(Self.reads)
-        clusterKeys = chip.clusterKeys.mapValues { $0.filter(Self.reads) }.filter { !$0.value.isEmpty }
+        let hid = (cpuKeys.isEmpty || gpuKeys.isEmpty) ? HIDTemps.groups(HIDTemps.read()) : nil
+        if let hid {
+            hidCPU = cpuKeys.isEmpty && !(hid.performance.isEmpty && hid.efficiency.isEmpty)
+            hidGPU = gpuKeys.isEmpty && !hid.gpu.isEmpty
+        }
+        if smcOK && ((cpuKeys.isEmpty && !hidCPU) || (gpuKeys.isEmpty && !hidGPU) || ramKeys.isEmpty) {
+            let scan = Self.scanKeys(SMCKeys.all())
+            if cpuKeys.isEmpty && !hidCPU { cpuKeys = scan.cpu.filter(Self.reads) }
+            if gpuKeys.isEmpty && !hidGPU { gpuKeys = scan.gpu.filter(Self.reads) }
+            if ramKeys.isEmpty { ramKeys = scan.ram.filter(Self.reads) }
+        }
+        hidDie = cpuKeys.isEmpty && !hidCPU && !(hid?.die.isEmpty ?? true)
 
         // Fans: the speed limits never change, so read them once.
         var n = 0.0
@@ -276,7 +297,7 @@ public final class ThermalCollector {
     private static func plausible(_ c: Double) -> Bool { c > 5 && c < 130 }
 
     /// True if the chosen chip's keys matched sensors on this Mac.
-    public var foundCPUSensors: Bool { !cpuKeys.isEmpty || hidCPU }
+    public var foundCPUSensors: Bool { !cpuKeys.isEmpty || hidCPU || hidDie }
 
     public func snapshot(wanted: ThermalWanted = [.cpu, .gpu, .ram, .ssd, .fan]) -> ThermalSnapshot? {
         // Each SMC key is read at most once per snapshot even when groups overlap: the CPU average
@@ -296,12 +317,12 @@ public final class ThermalCollector {
         }
 
         // IOHID fallback (see hidCPU): one pass over the HID sensors, only if a fallback group is on screen.
-        let needHID = (hidCPU && !wanted.isDisjoint(with: [.cpu, .clusters]))
+        let needHID = ((hidCPU || hidDie) && !wanted.isDisjoint(with: [.cpu, .clusters]))
             || (hidGPU && !wanted.isDisjoint(with: [.gpu, .gpuSensors]))
-        let hid: (performance: [Double], efficiency: [Double], gpu: [Double]) =
-            needHID ? HIDTemps.groups(HIDTemps.read()) : ([], [], [])
+        let hid: HIDTemps.Groups = needHID ? HIDTemps.groups(HIDTemps.read()) : .init()
 
-        let cpu = wanted.contains(.cpu) ? mean(hidCPU ? hid.performance + hid.efficiency : readings(cpuKeys)) : nil
+        let cpuValues = hidCPU ? hid.performance + hid.efficiency : (hidDie ? hid.die : readings(cpuKeys))
+        let cpu = wanted.contains(.cpu) ? mean(cpuValues) : nil
         let gpuValues = wanted.isDisjoint(with: [.gpu, .gpuSensors]) ? [] : (hidGPU ? hid.gpu : readings(gpuKeys))
         let gpu = wanted.contains(.gpu) ? mean(gpuValues) : nil
         let ram = wanted.contains(.ram) ? mean(readings(ramKeys)) : nil

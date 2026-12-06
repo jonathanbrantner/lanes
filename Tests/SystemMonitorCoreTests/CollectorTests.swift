@@ -136,6 +136,18 @@ final class CollectorTests: XCTestCase {
         XCTAssertEqual(g.performance, [44, 40])   // name order: Sensor2, Sensor3
         XCTAssertEqual(g.efficiency, [30])
         XCTAssertEqual(g.gpu, [33, 35])
+        XCTAssertEqual(g.die, [])
+        // M2 and newer: no cluster sensors, only the chip die sensors (PMU tdev are not die sensors).
+        let m6 = HIDTemps.groups([("PMU tdie2", 50), ("PMU2 tdie1", 48), ("PMU tdev1", 40), ("NAND CH0 temp", 30)])
+        XCTAssertEqual(m6.die, [50, 48])
+        XCTAssertTrue(m6.performance.isEmpty && m6.gpu.isEmpty)
+    }
+
+    func testSMCScanSortsKeysByPrefix() {
+        let s = ThermalCollector.scanKeys(["Tp09", "Te05", "Tg0f", "Tm02", "TB0T", "Ts0a", "PSTR", "Tp"])
+        XCTAssertEqual(s.cpu, ["Tp09", "Te05"])
+        XCTAssertEqual(s.gpu, ["Tg0f"])
+        XCTAssertEqual(s.ram, ["Tm02"])
     }
 
     // MARK: Cores
