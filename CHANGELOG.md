@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Temperatures survive sensor renames. Apple renames temperature sensors between chips and macOS updates (M1 on macOS 27 lost the SMC keys Lanes read, so CPU and GPU showed nothing). Each reading now tries, in order: the chip's known SMC keys, the M1 family's IOHID cluster sensors, every SMC key of the right kind, and for the CPU the chip die sensors every Apple Silicon Mac has. Checked on an M1 MacBook Air (macOS 27.0) and an M6 Mac mini (macOS 27.2) with every chip table, including the wrong ones.
 - README: new Troubleshooting section for the "Launch failed, error 163" install error (build with `LANES_SIGN_IDENTITY=-`) and for the Input Monitoring prompt (why Lanes asks, and that Deny is safe).
 
 ## 2.1.1 (2026-12-01): update checks are off until you turn them on
