@@ -125,14 +125,9 @@ public final class SensorsCollector {
     }
 
     private func hidReadings() -> [SensorReading] {
-        var sensors = [lanes_temp_sensor](repeating: lanes_temp_sensor(), count: 128)
-        let n = Int(lanes_hid_temps_read(&sensors, 128))
-        return (0..<max(n, 0)).compactMap { i in
-            let name = withUnsafePointer(to: &sensors[i].name) {
-                $0.withMemoryRebound(to: CChar.self, capacity: 64) { String(cString: $0) }
-            }
-            guard Self.isPlausible(sensors[i].celsius, kind: .temperature) else { return nil }
-            return SensorReading(kind: .temperature, name: Self.friendlyName(forHID: name), value: sensors[i].celsius)
+        HIDTemps.read().compactMap { sensor in
+            guard Self.isPlausible(sensor.celsius, kind: .temperature) else { return nil }
+            return SensorReading(kind: .temperature, name: Self.friendlyName(forHID: sensor.name), value: sensor.celsius)
         }
     }
 

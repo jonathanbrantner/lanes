@@ -81,6 +81,33 @@ public enum SMCKeys {
     }
 }
 
+/// The IOHID temperature sensors by their raw names ("pACC MTR Temp Sensor2", "NAND CH0 temp").
+/// One pass over all of them (about 60 on an M1).
+public enum HIDTemps {
+    public static func read() -> [(name: String, celsius: Double)] {
+        var sensors = [lanes_temp_sensor](repeating: lanes_temp_sensor(), count: 128)
+        let n = Int(lanes_hid_temps_read(&sensors, 128))
+        return (0..<max(n, 0)).map { i in
+            let name = withUnsafePointer(to: &sensors[i].name) {
+                $0.withMemoryRebound(to: CChar.self, capacity: 64) { String(cString: $0) }
+            }
+            return (name, sensors[i].celsius)
+        }
+    }
+
+    /// Pure and testable: sorts IOHID sensors into CPU (Performance and Efficiency clusters) and GPU.
+    /// M1 Macs on newer macOS expose their CPU and GPU temperatures only here: "pACC MTR" are the
+    /// Performance cores, "eACC MTR" the Efficiency cores, "GPU MTR" the GPU. Each group is in name order.
+    public static func groups(_ sensors: [(name: String, celsius: Double)])
+        -> (performance: [Double], efficiency: [Double], gpu: [Double]) {
+        func pick(_ prefix: String) -> [Double] {
+            sensors.filter { $0.name.hasPrefix(prefix) && $0.celsius > 5 && $0.celsius < 130 }
+                .sorted { $0.name < $1.name }.map(\.celsius)
+        }
+        return (pick("pACC MTR"), pick("eACC MTR"), pick("GPU MTR"))
+    }
+}
+
 public enum ChipFamily: String, CaseIterable, Identifiable {
     case m1, m2, m3, m4, m5, m6, other
 
@@ -196,10 +223,21 @@ public final class ThermalCollector {
     private var ramKeys: [String] = []
     private var fanKeys: [(actual: String, lo: Double, hi: Double)] = []
     private var clusterKeys: [ClusterKind: [String]] = [:]
+    /// True when the SMC has no CPU (or GPU) keys for this Mac but IOHID has the sensors (M1 on
+    /// macOS 27 dropped the SMC keys Stats lists). Then those readings come from IOHID instead.
+    private var hidCPU = false
+    private var hidGPU = false
 
     public init(chip: ChipFamily) {
         self.chip = chip
         smcOK = lanes_smc_open() == 1
+        defer {
+            if cpuKeys.isEmpty || gpuKeys.isEmpty {
+                let g = HIDTemps.groups(HIDTemps.read())
+                hidCPU = cpuKeys.isEmpty && !(g.performance.isEmpty && g.efficiency.isEmpty)
+                hidGPU = gpuKeys.isEmpty && !g.gpu.isEmpty
+            }
+        }
         guard smcOK else { return }
 
         if chip == .other {
@@ -238,7 +276,7 @@ public final class ThermalCollector {
     private static func plausible(_ c: Double) -> Bool { c > 5 && c < 130 }
 
     /// True if the chosen chip's keys matched sensors on this Mac.
-    public var foundCPUSensors: Bool { !cpuKeys.isEmpty }
+    public var foundCPUSensors: Bool { !cpuKeys.isEmpty || hidCPU }
 
     public func snapshot(wanted: ThermalWanted = [.cpu, .gpu, .ram, .ssd, .fan]) -> ThermalSnapshot? {
         // Each SMC key is read at most once per snapshot even when groups overlap: the CPU average
@@ -257,8 +295,14 @@ public final class ThermalCollector {
             values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
         }
 
-        let cpu = wanted.contains(.cpu) ? mean(readings(cpuKeys)) : nil
-        let gpuValues = wanted.isDisjoint(with: [.gpu, .gpuSensors]) ? [] : readings(gpuKeys)
+        // IOHID fallback (see hidCPU): one pass over the HID sensors, only if a fallback group is on screen.
+        let needHID = (hidCPU && !wanted.isDisjoint(with: [.cpu, .clusters]))
+            || (hidGPU && !wanted.isDisjoint(with: [.gpu, .gpuSensors]))
+        let hid: (performance: [Double], efficiency: [Double], gpu: [Double]) =
+            needHID ? HIDTemps.groups(HIDTemps.read()) : ([], [], [])
+
+        let cpu = wanted.contains(.cpu) ? mean(hidCPU ? hid.performance + hid.efficiency : readings(cpuKeys)) : nil
+        let gpuValues = wanted.isDisjoint(with: [.gpu, .gpuSensors]) ? [] : (hidGPU ? hid.gpu : readings(gpuKeys))
         let gpu = wanted.contains(.gpu) ? mean(gpuValues) : nil
         let ram = wanted.contains(.ram) ? mean(readings(ramKeys)) : nil
 
@@ -280,7 +324,12 @@ public final class ThermalCollector {
 
         var clusters: [ClusterKind: Double] = [:]
         if wanted.contains(.clusters) {
-            for (kind, keys) in clusterKeys { if let c = mean(readings(keys)) { clusters[kind] = c } }
+            if hidCPU {
+                if let c = mean(hid.performance) { clusters[.performance] = c }
+                if let c = mean(hid.efficiency) { clusters[.efficiency] = c }
+            } else {
+                for (kind, keys) in clusterKeys { if let c = mean(readings(keys)) { clusters[kind] = c } }
+            }
         }
         let gpuSensors = wanted.contains(.gpuSensors) ? gpuValues : []
 

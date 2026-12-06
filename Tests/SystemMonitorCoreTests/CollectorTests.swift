@@ -126,6 +126,18 @@ final class CollectorTests: XCTestCase {
         if ChipFamily.detect() != .other { XCTAssertTrue(t.foundCPUSensors, "no CPU sensor matched the detected chip") }
     }
 
+    func testHIDGroupsSortM1SensorsIntoClustersAndGPU() {
+        let sensors: [(name: String, celsius: Double)] = [
+            ("pACC MTR Temp Sensor3", 40), ("eACC MTR Temp Sensor0", 30), ("pACC MTR Temp Sensor2", 44),
+            ("GPU MTR Temp Sensor4", 35), ("GPU MTR Temp Sensor1", 33), ("NAND CH0 temp", 29),
+            ("PMU tdev1", -21.8), ("pACC MTR Temp Sensor9", 200),   // implausible values are dropped
+        ]
+        let g = HIDTemps.groups(sensors)
+        XCTAssertEqual(g.performance, [44, 40])   // name order: Sensor2, Sensor3
+        XCTAssertEqual(g.efficiency, [30])
+        XCTAssertEqual(g.gpu, [33, 35])
+    }
+
     // MARK: Cores
 
     func testTopologyRanksClustersAndNamesThem() {

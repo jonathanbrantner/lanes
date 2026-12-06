@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- M1 Macs show CPU and GPU temperatures again. macOS 27 no longer has the SMC keys Lanes read on M1, so the readings now come from the chip's IOHID sensors (Performance and Efficiency cores, GPU). Checked on an M1 MacBook Air.
+
 ## 2.1.1 (2026-12-01): update checks are off until you turn them on
 
 - A new install makes no outside connection at all. Turn on "Check for updates automatically" in Settings, General, if you want Lanes to look for new versions. Anyone who already chose a setting keeps it.
