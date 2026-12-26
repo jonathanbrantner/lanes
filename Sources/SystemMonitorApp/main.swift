@@ -129,5 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         popover.contentViewController = nil   // frees the SwiftUI view tree
         monitor.settings.openDetail = nil     // next time the panel opens on the tiles; stops core sampling
+        // Hand the pages the panel used back to macOS instead of keeping them for later.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { _ = malloc_zone_pressure_relief(nil, 0) }
     }
 }
