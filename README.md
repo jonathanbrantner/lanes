@@ -38,7 +38,9 @@ speeds.
 
 1. Get `Lanes-<version>.zip` from [Releases](https://github.com/jonathanbrantner/lanes/releases/latest).
 2. Unzip it and move `Lanes.app` to Applications.
-3. Right-click `Lanes.app`, choose **Open**, then **Open** again.
+3. Open `Lanes.app`. macOS blocks it the first time. Click **Done**, then go to System Settings,
+   Privacy & Security, scroll down and press **Open Anyway**. On macOS 14, right-click the app,
+   choose **Open**, then **Open** again instead.
 
 The download is not notarized (that needs a paid Apple developer account), so macOS warns you the
 first time. Some Macs go further and block it as malware. If that happens to you, install the
@@ -95,7 +97,8 @@ never go online, use `LANES_NO_UPDATES=1 scripts/make-app.sh`, or start Lanes wi
 
 - An Apple Silicon Mac (M1 or later) on macOS 14 or newer. No Intel Macs.
 - Power, temperature and fan readings come from Apple-private interfaces that can change between
-  macOS versions. CPU and Neural Engine power are not available without admin rights.
+  macOS versions. CPU and Neural Engine power cannot be read without admin rights, so the CPU figure on the Power
+  page is an estimate (processor package minus GPU).
 - Temperature sensors are named differently on each chip. Lanes has tables for M1 to M6 (from the
   open-source [Stats](https://github.com/exelban/stats) sensor list, checked on an M6 only) and
   picks yours automatically. If temperatures are missing, choose your chip in Settings.
@@ -127,4 +130,5 @@ external drive speed, with the smallest footprint I could manage.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). The temperature sensor tables come from Stats, see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

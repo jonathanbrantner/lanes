@@ -24,6 +24,7 @@ rm -rf "build/${APP_NAME}.iconset"
 
 # The updater copies this out and runs it after Lanes quits, to swap in a new version.
 cp scripts/update-helper.sh "$APP/Contents/Resources/update-helper.sh"
+cp LICENSE THIRD_PARTY_NOTICES.md "$APP/Contents/Resources/"
 
 NO_UPDATES_KEY=""
 [ "${LANES_NO_UPDATES:-}" = "1" ] && NO_UPDATES_KEY="<key>LanesDisableUpdates</key><true/>"
