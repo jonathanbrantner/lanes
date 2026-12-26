@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.1 (2026-12-26)
+
+- No changes to how Lanes works. This version is here to check that automatic installing works.
+
 ## 2.3.0 (2026-12-26)
 
 - Settings > General > Updates: new "Install updates automatically" switch, off by default. With it on, Lanes installs a new version and restarts by itself while the panel is closed.
