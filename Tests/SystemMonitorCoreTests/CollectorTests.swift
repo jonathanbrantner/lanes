@@ -10,7 +10,7 @@ final class CollectorTests: XCTestCase {
     // MARK: Memory
 
     func testRAMSnapshotIsConsistent() throws {
-        let ram = RAMCollector(queue: queue)
+        let ram = RAMCollector()
         let s = try XCTUnwrap(ram.snapshot())
         XCTAssertEqual(s.totalBytes, ProcessInfo.processInfo.physicalMemory)
         XCTAssertGreaterThan(s.usedBytes, 0)
@@ -26,9 +26,22 @@ final class CollectorTests: XCTestCase {
     }
 
     func testRAMSwapRefreshDoesNotCrash() {
-        let ram = RAMCollector(queue: queue)
+        let ram = RAMCollector()
         ram.refreshSwap()
         XCTAssertNotNil(ram.snapshot())
+    }
+
+    /// The level is read again for every reading, so "Critical" cannot outlive the real pressure.
+    func testRAMPressureFollowsTheKernelLevel() throws {
+        var level: Int32 = 4
+        let ram = RAMCollector(pressureLevel: { level })
+        XCTAssertEqual(try XCTUnwrap(ram.snapshot()).pressure, .critical)
+        level = 2
+        XCTAssertEqual(try XCTUnwrap(ram.snapshot()).pressure, .warning)
+        level = 1
+        XCTAssertEqual(try XCTUnwrap(ram.snapshot()).pressure, .normal)
+        level = 99   // unknown values count as normal
+        XCTAssertEqual(try XCTUnwrap(ram.snapshot()).pressure, .normal)
     }
 
     // MARK: CPU
