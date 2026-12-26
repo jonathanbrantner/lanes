@@ -27,6 +27,7 @@ final class Updater: ObservableObject {
     private let lastCheckKey = "updateLastCheck"
     private var scheduler: UpdateScheduler?
     private var settings: Settings?
+    private var panelOpen: () -> Bool = { false }
     private var checkTask: Task<Void, Never>?
     private var installTask: Task<PreparedUpdate, Error>?
     private var observer: AnyCancellable?
@@ -50,6 +51,7 @@ final class Updater: ObservableObject {
     /// timers and cancels a check or download that is running; switching it on schedules again.
     func start(settings: Settings, panelOpen: @escaping () -> Bool) {
         self.settings = settings
+        self.panelOpen = panelOpen
         var firstCheck = 60.0
         #if DEBUG
         if ProcessInfo.processInfo.environment["LANES_UPDATE_FEED"] != nil { firstCheck = 3 }   // test feed: no wait
@@ -111,8 +113,11 @@ final class Updater: ObservableObject {
         if UpdateLogic.isNewer(info.version, than: current) {
             state = .available(info)
             #if DEBUG
-            if ProcessInfo.processInfo.environment["LANES_UPDATE_AUTOINSTALL"] != nil { await install() }   // test only
+            if ProcessInfo.processInfo.environment["LANES_UPDATE_AUTOINSTALL"] != nil { await install(); return }   // test only
             #endif
+            if UpdateLogic.shouldAutoInstall(enabled: settings?.autoInstallUpdates ?? false, manual: manual, panelOpen: panelOpen()) {
+                await install()
+            }
         } else if manual {
             state = .upToDate
         } else if case .available = state {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.0 (2026-12-26)
+
+- Settings > General > Updates: new "Install updates automatically" switch, off by default. With it on, Lanes installs a new version and restarts by itself while the panel is closed.
+
 ## 2.2.0 (2026-12-26)
 
 - Settings > Help: the Memory, Temperatures and Other groups can be folded away and opened again.
