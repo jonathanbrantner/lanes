@@ -197,6 +197,14 @@ public enum UpdateLogic {
         return running.teamID == candidate.teamID ? .ok : .teamMismatch
     }
 
+    // MARK: Auto install
+
+    /// Installing without a click: only if the user switched it on, only after a background check
+    /// (someone who pressed "Check now" is looking at Lanes), and never while the panel is open.
+    public static func shouldAutoInstall(enabled: Bool, manual: Bool, panelOpen: Bool) -> Bool {
+        enabled && !manual && !panelOpen
+    }
+
     // MARK: Schedule
 
     public static let checkInterval: TimeInterval = 24 * 3600

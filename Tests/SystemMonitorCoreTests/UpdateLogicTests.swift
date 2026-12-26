@@ -261,3 +261,12 @@ final class UpdateLogicTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: old.deletingLastPathComponent().path), ["Lanes.app"])
     }
 }
+
+final class AutoInstallTests: XCTestCase {
+    func testInstallsByItselfOnlyWhenSwitchedOnFromABackgroundCheckWithThePanelClosed() {
+        XCTAssertTrue(UpdateLogic.shouldAutoInstall(enabled: true, manual: false, panelOpen: false))
+        XCTAssertFalse(UpdateLogic.shouldAutoInstall(enabled: false, manual: false, panelOpen: false))
+        XCTAssertFalse(UpdateLogic.shouldAutoInstall(enabled: true, manual: true, panelOpen: false))
+        XCTAssertFalse(UpdateLogic.shouldAutoInstall(enabled: true, manual: false, panelOpen: true))
+    }
+}

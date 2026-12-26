@@ -87,7 +87,8 @@ Update checks are off by default, so a new install makes no network connection. 
 (Settings, General), Lanes asks GitHub once a day whether a newer release exists. It sends only the
 name "Lanes-updater", nothing about you or your Mac. Nothing installs until you press **Install**.
 Then Lanes downloads the zip, checks its SHA-256 and code signature, and swaps itself in. If a check
-fails, the old copy stays.
+fails, the old copy stays. If you also turn on **Install updates automatically** (off by default), Lanes
+does this by itself after a background check, while the panel is closed.
 
 Public releases are signed ad hoc, so these checks prove the download is intact, not who made it.
 Copies you built yourself update by running the one-line install again. To make a build that can

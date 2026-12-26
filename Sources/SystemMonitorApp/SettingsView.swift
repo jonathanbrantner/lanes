@@ -219,6 +219,13 @@ struct SettingsView: View {
                         Spacer().frame(height: 8)
                     }
                     Divider()
+                    if settings.checkForUpdates && !updater.hardDisabled {
+                        SettingsRow(title: "Install updates automatically") {
+                            Toggle("Install updates automatically", isOn: $settings.autoInstallUpdates)
+                                .toggleStyle(.checkbox).labelsHidden()
+                        }
+                        Divider()
+                    }
                     SettingsRow(title: "Version \(updater.currentVersionText)") {
                         updateStatus
                     }
@@ -276,7 +283,7 @@ struct SettingsView: View {
         return """
             Lanes goes online only to ask GitHub if a newer version exists. The request says "Lanes-updater" and nothing else: \
             no identifiers, no usage data, nothing about you or your Mac, and no other server is contacted. \
-            Nothing installs until you press Install. When this is off, Lanes makes no outside connection at all.
+            Nothing installs until you press Install, unless you turn on automatic installing, which downloads the new version and restarts Lanes by itself while the panel is closed. When this is off, Lanes makes no outside connection at all.
             """
     }
 

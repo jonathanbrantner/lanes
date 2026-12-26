@@ -105,6 +105,9 @@ final class Settings: ObservableObject {
         didSet { UserDefaults.standard.set(menuBarIcons, forKey: "menuBarIcons") }
     }
     /// Look for a newer Lanes on GitHub about once a day. Off by default: Lanes makes no outside connection until you turn it on.
+    @Published var autoInstallUpdates: Bool {
+        didSet { UserDefaults.standard.set(autoInstallUpdates, forKey: "autoInstallUpdates") }
+    }
     @Published var checkForUpdates: Bool {
         didSet { UserDefaults.standard.set(checkForUpdates, forKey: "checkForUpdates") }
     }
@@ -140,6 +143,7 @@ final class Settings: ObservableObject {
         showTemperatures = UserDefaults.standard.object(forKey: Self.showTempKey) as? Bool ?? true
         useFahrenheit = UserDefaults.standard.bool(forKey: Self.unitKey)
         menuBarIcons = UserDefaults.standard.bool(forKey: "menuBarIcons")
+        autoInstallUpdates = UserDefaults.standard.object(forKey: "autoInstallUpdates") as? Bool ?? false
         checkForUpdates = UserDefaults.standard.object(forKey: "checkForUpdates") as? Bool ?? false
         panelList = UserDefaults.standard.bool(forKey: "panelList")
         memoryCalibration = Int64(UserDefaults.standard.double(forKey: "memoryCalibration"))
