@@ -44,6 +44,15 @@ final class CollectorTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(ram.snapshot()).pressure, .normal)
     }
 
+    // MARK: Processes
+
+    /// The list comes newest first, so cutting it short drops the longest running processes.
+    func testProcessListReachesTheOldestProcess() {
+        let pids = ProcessCollector.allPIDs()
+        XCTAssertTrue(pids.contains(getpid()), "this test process is missing")
+        XCTAssertTrue(pids.contains(1), "launchd, the oldest process, is missing")
+    }
+
     // MARK: CPU
 
     func testCPUUsageNeedsTwoSamples() {

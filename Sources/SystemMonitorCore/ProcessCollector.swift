@@ -41,18 +41,21 @@ public final class ProcessCollector {
         return Double(newNs - oldNs) / 1e9 / seconds * 100
     }
 
-    /// Top `count` by CPU and by memory from one sweep. The first call has no CPU baseline yet.
-    public func sample() -> [ProcessUsage] {
+    /// Every process id on the Mac. `proc_listallpids` returns how many ids it wrote, not bytes.
+    static func allPIDs() -> [Int32] {
         let capacity = Int(proc_listallpids(nil, 0))
         guard capacity > 0 else { return [] }
         var pids = [Int32](repeating: 0, count: capacity + 32)
-        let bytes = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<Int32>.stride))
-        let found = Int(bytes) / MemoryLayout<Int32>.stride
+        let count = Int(proc_listallpids(&pids, Int32(pids.count * MemoryLayout<Int32>.stride)))
+        return pids.prefix(max(0, count)).filter { $0 > 0 }
+    }
 
+    /// Top `count` by CPU and by memory from one sweep. The first call has no CPU baseline yet.
+    public func sample() -> [ProcessUsage] {
         let now = ProcessInfo.processInfo.systemUptime
         var next: [Int32: (cpuNs: UInt64, time: TimeInterval)] = [:]
         var out: [ProcessUsage] = []
-        for pid in pids.prefix(found) where pid > 0 {
+        for pid in Self.allPIDs() {
             var task = proc_taskinfo()
             let size = Int32(MemoryLayout<proc_taskinfo>.stride)
             guard proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &task, size) == size else { continue }
