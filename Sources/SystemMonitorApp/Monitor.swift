@@ -236,7 +236,7 @@ private final class Sampler {
     private var state = MonitorState()
 
     init() {
-        ram = RAMCollector(queue: queue)
+        ram = RAMCollector()
         drives = DriveCollector(queue: queue)
     }
 

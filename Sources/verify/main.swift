@@ -9,7 +9,7 @@ import SystemMonitorCore
 
 let seconds = CommandLine.arguments.count > 1 ? Int(CommandLine.arguments[1]) ?? 10 : 10
 let queue = DispatchQueue(label: "verify")
-let ram = RAMCollector(queue: queue)
+let ram = RAMCollector()
 let cpu = CPUCollector()
 let drives = DriveCollector(queue: queue)
 

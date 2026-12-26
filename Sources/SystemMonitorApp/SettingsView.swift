@@ -18,6 +18,8 @@ struct SettingsView: View {
     @State private var accuracyFailed = false
     @State private var calibrationText = ""
     @State private var calibrationRefused = false
+    /// Titles of the Help groups that are folded away, comma separated, so the choice is remembered.
+    @AppStorage("helpClosedGroups") private var closedHelpGroups = ""
 
     /// Settings sub tabs, each short. The most used one comes first.
     private enum Tab: String, CaseIterable, Identifiable {
@@ -317,16 +319,38 @@ struct SettingsView: View {
                 accuracySection
             }
             ForEach(Self.glossary, id: \.title) { section in
-                SectionHeader(section.title)
-                SettingsGroup {
-                    ForEach(Array(section.terms.enumerated()), id: \.element.term) { i, t in
-                        if i > 0 { Divider() }
-                        termRow(t)
-                    }
-                }
+                glossaryGroup(section)
             }
             SectionHeader("About")
             aboutGroup
+        }
+    }
+
+    /// One group of definitions under a title that folds it away or opens it again.
+    @ViewBuilder private func glossaryGroup(_ section: GlossarySection) -> some View {
+        let closed = Set(closedHelpGroups.split(separator: ",").map(String.init))
+        let open = !closed.contains(section.title)
+        Button {
+            closedHelpGroups = closed.symmetricDifference([section.title]).sorted().joined(separator: ",")
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.right").font(Theme.captionBold).foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(open ? 90 : 0)).accessibilityHidden(true)
+                SectionHeader(section.title)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 24).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityValue(open ? "Expanded" : "Collapsed")
+        if open {
+            SettingsGroup {
+                ForEach(Array(section.terms.enumerated()), id: \.element.term) { i, t in
+                    if i > 0 { Divider() }
+                    termRow(t)
+                }
+            }
         }
     }
 

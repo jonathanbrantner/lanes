@@ -1,7 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.2.0 (2026-12-26)
 
+- Settings > Help: the Memory, Temperatures and Other groups can be folded away and opened again.
+- Memory: "Critical" or "Pressure" can no longer stay on after the pressure has passed.
+- "Most memory" and "Busiest apps" now look at every process. Before, they only saw the newest quarter, so long-running apps were missing.
+- The process list is about four times faster to refresh.
+- The download now includes the license and the Stats notice for the sensor tables.
 - Temperatures survive sensor renames. Apple renames temperature sensors between chips and macOS updates (M1 on macOS 27 lost the SMC keys Lanes read, so CPU and GPU showed nothing). Each reading now tries, in order: the chip's known SMC keys, the M1 family's IOHID cluster sensors, every SMC key of the right kind, and for the CPU the chip die sensors every Apple Silicon Mac has. Checked on an M1 MacBook Air (macOS 27.0) and an M6 Mac mini (macOS 27.2) with every chip table, including the wrong ones.
 - README: new Troubleshooting section for the "Launch failed, error 163" install error (build with `LANES_SIGN_IDENTITY=-`) and for the Input Monitoring prompt (why Lanes asks, and that Deny is safe).
 

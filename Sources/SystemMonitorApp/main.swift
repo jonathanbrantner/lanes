@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Combine
+import SystemMonitorCore
 
 // Plain AppKit entry point: no SwiftUI App scene, so no stray windows and SwiftUI is only
 // loaded when the panel is opened.
@@ -53,20 +54,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         Updater.shared.start(settings: monitor.settings, panelOpen: { [weak self] in self?.popover.isShown ?? false })
 
-        // Testing aid: LANES_OPEN=main|cpu|memory opens the panel on that page at launch, so its CPU
-        // cost can be measured without clicking.
-        if let page = ProcessInfo.processInfo.environment["LANES_OPEN"] {
+        // Testing aids for scripts/measure.sh, all off unless set:
+        // LANES_OPEN=main|cpu|memory|... opens the panel on that page at launch without a click,
+        // LANES_PIN=1 keeps it open when another app takes focus, LANES_CLOSE_AFTER=5 closes it
+        // again after that many seconds, LANES_TIMING=1 prints launch and panel open times.
+        let env = ProcessInfo.processInfo.environment
+        if env["LANES_PIN"] != nil { popover.behavior = .applicationDefined }
+        if env["LANES_TIMING"] != nil { printTiming("launch_ms", sinceUptime: processStart()) }
+        if let page = env["LANES_OPEN"] {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
                 guard let self else { return }
-                switch page {
-                case "cpu": self.monitor.settings.openDetail = .cpu
-                case "memory": self.monitor.settings.openDetail = .memory
-                case "gpu": self.monitor.settings.openDetail = .gpu
-                default: break
-                }
+                self.monitor.settings.openDetail = MonitorItem.allCases.first { "\($0)" == page }
+                let start = ProcessInfo.processInfo.systemUptime
                 self.togglePopover(nil)
+                if env["LANES_TIMING"] != nil {
+                    DispatchQueue.main.async { self.printTiming("open_ms", sinceUptime: start) }
+                }
+                if let after = env["LANES_CLOSE_AFTER"].flatMap(Double.init) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + after) { self.popover.performClose(nil) }
+                }
             }
         }
+    }
+
+    private func printTiming(_ name: String, sinceUptime start: TimeInterval) {
+        let ms = (ProcessInfo.processInfo.systemUptime - start) * 1000
+        FileHandle.standardError.write(Data(String(format: "%@ %.1f\n", name, ms).utf8))
+    }
+
+    /// When this process started, on the `systemUptime` clock.
+    private func processStart() -> TimeInterval {
+        var info = rusage_info_v2()
+        _ = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V2, $0) }
+        }
+        var timebase = mach_timebase_info_data_t()
+        mach_timebase_info(&timebase)
+        return Double(info.ri_proc_start_abstime) * Double(timebase.numer) / Double(timebase.denom) / 1e9
     }
 
     private func updateIcon() {

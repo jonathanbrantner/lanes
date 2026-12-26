@@ -9,6 +9,52 @@ let args = CommandLine.arguments
 var limit = 3
 if let i = args.firstIndex(of: "--count"), i + 1 < args.count, let n = Int(args[i + 1]) { limit = n }
 
+// --usage PID: CPU time, wakeups and footprint of one process so far (for scripts/measure.sh).
+if let i = args.firstIndex(of: "--usage"), i + 1 < args.count, let pid = Int32(args[i + 1]) {
+    var info = rusage_info_v2()
+    let ok = withUnsafeMutablePointer(to: &info) {
+        $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V2, $0) }
+    }
+    guard ok == 0 else { exit(1) }
+    var timebase = mach_timebase_info_data_t()
+    mach_timebase_info(&timebase)
+    let ms = Double(info.ri_user_time + info.ri_system_time) * Double(timebase.numer) / Double(timebase.denom) / 1e6
+    print(ms, info.ri_pkg_idle_wkups + info.ri_interrupt_wkups, Double(info.ri_phys_footprint) / 1_048_576)
+    exit(0)
+}
+
+// --bench: median time of one call to each collector, after one warm-up call.
+if args.contains("--bench") {
+    func bench(_ name: String, _ work: () -> Void) {
+        work()
+        let times = (0..<40).map { _ -> Double in
+            let start = DispatchTime.now().uptimeNanoseconds
+            work()
+            return Double(DispatchTime.now().uptimeNanoseconds - start) / 1000
+        }.sorted()
+        print(String(format: "%@ %.0f", name, times[times.count / 2]))
+    }
+    let queue = DispatchQueue(label: "bench")
+    let ram = RAMCollector(), cpu = CPUCollector(), gpu = GPUCollector(), power = PowerCollector()
+    let network = NetworkCollector(), space = DiskSpaceCollector(), drives = DriveCollector(queue: queue)
+    let thermal = ThermalCollector(chip: ChipFamily.detect()), sensors = SensorsCollector(), processes = ProcessCollector()
+    bench("memory", { _ = ram.snapshot() })
+    bench("cpu", { _ = cpu.usage() })
+    bench("cpu_cores", { _ = cpu.perCoreUsage() })
+    bench("gpu", { _ = gpu.utilization() })
+    bench("gpu_detail", { _ = gpu.details() })
+    bench("power", { _ = power.snapshot() })
+    bench("thermal_closed", { _ = thermal.snapshot(wanted: [.cpu, .gpu, .ram]) })
+    bench("thermal_all", { _ = thermal.snapshot() })
+    bench("drives", { queue.sync { _ = drives.rates(includeInternal: true) } })
+    bench("disk_space", { _ = space.volumes() })
+    bench("network", { _ = network.rates() })
+    bench("sensors", { _ = sensors.read() })
+    bench("processes", { _ = processes.sample() })
+    bench("batteries", { _ = DeviceBatteries.bluetooth() })
+    exit(0)
+}
+
 if args.contains("--smc-test") {
     _ = lanes_smc_open()
     for key in ["PSTR", "PDTR", "PHPC", "PMVC"] {

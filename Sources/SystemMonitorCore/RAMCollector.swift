@@ -81,8 +81,8 @@ public struct RAMSnapshot {
 }
 
 /// RAM usage the way Activity Monitor counts it. One kernel call (`host_statistics64`) gives
-/// app, wired, compressed and cached. Swap is a separate call made only every few ticks, and
-/// the pressure level arrives from the kernel as an event instead of being polled.
+/// app, wired, compressed and cached. Swap is a separate call made only every few ticks. The
+/// pressure level is read with every snapshot: waiting for change events left it stuck.
 public final class RAMCollector {
     private let total = ProcessInfo.processInfo.physicalMemory
     /// The page size `host_statistics64` counts in (4 KB on Intel, 16 KB on Apple silicon).
@@ -92,31 +92,20 @@ public final class RAMCollector {
             ? UInt64(size) : UInt64(getpagesize())
     }()
     private var swapUsed: UInt64 = 0
-    private var pressure: MemoryPressure
-    private var pressureSource: DispatchSourceMemoryPressure?
+    private let pressureLevel: () -> Int32
 
-    /// `queue` is where the pressure events are delivered; use the sampler's queue.
-    public init(queue: DispatchQueue) {
-        var level: Int32 = 1
-        var size = MemoryLayout<Int32>.size
-        sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0)
-        pressure = MemoryPressure(rawValue: Int(level)) ?? .normal
-
-        let source = DispatchSource.makeMemoryPressureSource(eventMask: [.normal, .warning, .critical],
-                                                             queue: queue)
-        source.setEventHandler { [weak self, weak source] in
-            guard let self, let source else { return }
-            let mask = source.data
-            if mask.contains(.critical) { self.pressure = .critical }
-            else if mask.contains(.warning) { self.pressure = .warning }
-            else if mask.contains(.normal) { self.pressure = .normal }
-        }
-        source.activate()
-        pressureSource = source
+    public init(pressureLevel: @escaping () -> Int32 = RAMCollector.kernelPressureLevel) {
+        self.pressureLevel = pressureLevel
         refreshSwap()
     }
 
-    deinit { pressureSource?.cancel() }
+    /// The level behind Activity Monitor's pressure graph: 1 normal, 2 warning, 4 critical.
+    public static func kernelPressureLevel() -> Int32 {
+        var level: Int32 = 1
+        var size = MemoryLayout<Int32>.size
+        sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0)
+        return level
+    }
 
     /// Call every few ticks; swap changes slowly.
     public func refreshSwap() {
@@ -145,7 +134,7 @@ public final class RAMCollector {
                            cachedBytes: UInt64(cachedPages) * page,
                            totalBytes: total,
                            swapUsedBytes: swapUsed,
-                           pressure: pressure,
+                           pressure: MemoryPressure(rawValue: Int(pressureLevel())) ?? .normal,
                            // The kernel's free_count includes speculative (read-ahead) pages; vm_stat's
                            // "Pages free" does not. Speculative pages are counted as used, as documented
                            // above, so they must not also be subtracted as free.
