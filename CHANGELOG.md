@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.2.0 (2026-12-26)
 
+- Settings > Help: the Memory, Temperatures and Other groups can be folded away and opened again.
 - Memory: "Critical" or "Pressure" can no longer stay on after the pressure has passed.
 - "Most memory" and "Busiest apps" now look at every process. Before, they only saw the newest quarter, so long-running apps were missing.
 - The process list is about four times faster to refresh.
