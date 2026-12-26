@@ -27,6 +27,9 @@ public struct ProcessUsage: Equatable {
 /// is open, every few seconds.
 public final class ProcessCollector {
     private var previous: [Int32: (cpuNs: UInt64, time: TimeInterval)] = [:]
+    /// Readable names from the last sweep: looking up each executable's path is the slow part.
+    /// Checked against start time and process name, so a reused pid or an `exec` is looked up again.
+    private var names: [Int32: (start: UInt64, rawName: String, shown: (name: String, appPath: String?))] = [:]
     private let timebase: mach_timebase_info_data_t = {
         var info = mach_timebase_info_data_t()
         mach_timebase_info(&info)
@@ -54,6 +57,8 @@ public final class ProcessCollector {
     public func sample() -> [ProcessUsage] {
         let now = ProcessInfo.processInfo.systemUptime
         var next: [Int32: (cpuNs: UInt64, time: TimeInterval)] = [:]
+        var nextNames = names
+        nextNames.removeAll(keepingCapacity: true)
         var out: [ProcessUsage] = []
         for pid in Self.allPIDs() {
             var task = proc_taskinfo()
@@ -73,14 +78,23 @@ public final class ProcessCollector {
             if let prev = previous[pid] { cpu = Self.cpuPercent(oldNs: prev.cpuNs, newNs: cpuNs, seconds: now - prev.time) }
             var nameBuffer = [CChar](repeating: 0, count: 64)
             proc_name(pid, &nameBuffer, UInt32(nameBuffer.count))
-            var pathBuffer = [CChar](repeating: 0, count: 4096)
-            let pathLength = proc_pidpath(pid, &pathBuffer, UInt32(pathBuffer.count))
-            let path = pathLength > 0 ? String(cString: pathBuffer) : ""
-            let shown = Self.displayName(path: path, rawName: String(cString: nameBuffer))
+            let rawName = String(cString: nameBuffer)
+            let start = ok == 0 ? rusage.ri_proc_start_abstime : 0
+            let shown: (name: String, appPath: String?)
+            if let known = names[pid], known.start == start, start != 0, known.rawName == rawName {
+                shown = known.shown
+            } else {
+                var pathBuffer = [CChar](repeating: 0, count: 4096)
+                let pathLength = proc_pidpath(pid, &pathBuffer, UInt32(pathBuffer.count))
+                let path = pathLength > 0 ? String(cString: pathBuffer) : ""
+                shown = Self.displayName(path: path, rawName: rawName)
+            }
+            nextNames[pid] = (start, rawName, shown)
             out.append(ProcessUsage(pid: pid, name: shown.name.isEmpty ? "pid \(pid)" : shown.name,
                                     cpuPercent: cpu, footprintBytes: footprint, appPath: shown.appPath))
         }
         previous = next
+        names = nextNames
         return Self.combine(out)
     }
 
@@ -128,5 +142,8 @@ public final class ProcessCollector {
     }
 
     /// Forget the baseline, e.g. when the page closes, so the next sweep does not average over minutes.
-    public func reset() { previous = [:] }
+    public func reset() {
+        previous = [:]
+        names = [:]
+    }
 }
